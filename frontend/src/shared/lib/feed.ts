@@ -26,12 +26,6 @@ export function describe(ev: SearchEvent): Line {
         cost: ev.data.cost_usd,
         tone: 'info',
       };
-    case 'directory':
-      return {
-        text: f.directory(ev.data.name, ev.data.companies),
-        cost: ev.data.cost_usd,
-        tone: ev.data.companies > 0 ? 'ok' : 'info',
-      };
     case 'source': {
       const name = f.sources[ev.data.source];
       return ev.data.failed

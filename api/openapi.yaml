@@ -217,14 +217,13 @@ components:
       properties:
         id: { type: integer, minimum: 1 }
         at: { type: string, format: date-time }
-        kind: { type: string, enum: [stage, plan, source, triage, directory, merged, sites, candidate, company, done, failed] }
+        kind: { type: string, enum: [stage, plan, source, triage, merged, sites, candidate, company, done, failed] }
         data:
           oneOf:
             - $ref: "#/components/schemas/StageEvent"
             - $ref: "#/components/schemas/PlanEvent"
             - $ref: "#/components/schemas/SourceEvent"
             - $ref: "#/components/schemas/TriageEvent"
-            - $ref: "#/components/schemas/DirectoryEvent"
             - $ref: "#/components/schemas/MergedEvent"
             - $ref: "#/components/schemas/SitesEvent"
             - $ref: "#/components/schemas/CandidateEvent"
@@ -254,15 +253,6 @@ components:
         suppliers: { type: integer }
         directories: { type: integer }
         dropped: { type: integer }
-        cost_usd: { type: number }
-    DirectoryEvent:
-      type: object
-      additionalProperties: false
-      required: [name, url, companies, cost_usd]
-      properties:
-        name: { type: string }
-        url: { type: string }
-        companies: { type: integer }
         cost_usd: { type: number }
     SourceEvent:
       type: object
@@ -296,7 +286,7 @@ components:
       properties:
         name: { type: string }
         website: { type: string }
-        sources: { type: array, items: { type: string, enum: [web, 2gis, yandex_maps, register, directory] } }
+        sources: { type: array, items: { type: string, enum: [web, 2gis, yandex_maps, register] } }
         pages: { type: integer }
         verdict: { type: string, enum: [kept, likely, dropped, failed] }
         reason: { type: string }
@@ -379,7 +369,7 @@ components:
       properties:
         url: { type: string, format: uri }
         title: { type: string }
-        kind: { type: string, enum: [web, 2gis, yandex_maps, register, directory] }
+        kind: { type: string, enum: [web, 2gis, yandex_maps, register] }
     ShortlistStatus:
       type: string
       enum: [new, contacted, negotiating, rejected]

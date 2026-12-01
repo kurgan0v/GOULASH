@@ -17,7 +17,6 @@ const (
 	EventPlan      = "plan"
 	EventSource    = "source"
 	EventTriage    = "triage"
-	EventDirectory = "directory"
 	EventMerged    = "merged"
 	EventSites     = "sites"
 	EventCandidate = "candidate"
@@ -64,13 +63,6 @@ type triageEvent struct {
 	Directories int     `json:"directories"`
 	Dropped     int     `json:"dropped"`
 	CostUSD     float64 `json:"cost_usd"`
-}
-
-type directoryEvent struct {
-	Name      string  `json:"name"`
-	URL       string  `json:"url"`
-	Companies int     `json:"companies"`
-	CostUSD   float64 `json:"cost_usd"`
 }
 
 type mergedEvent struct {

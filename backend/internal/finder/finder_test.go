@@ -60,7 +60,6 @@ type fakeModel struct {
 	answers map[string]extraction
 	advice  supplier.Advice
 	plan    *plan
-	listing []listed
 	err     error
 }
 
@@ -93,9 +92,6 @@ func (m fakeModel) JSON(_ context.Context, r llm.Request, out any) (llm.Usage, e
 			}{n, kind})
 		}
 		v = a
-	}
-	if r.Name == "directory" {
-		v = directoryAnswer{Companies: m.listing}
 	}
 	if r.Name == "supplier" {
 		v = extraction{Fit: "no", Reason: "розничный магазин"}
@@ -201,7 +197,6 @@ func goodSources() (fakeMaps, fakeWeb, fakeModel) {
 		},
 		pages: map[string]string{
 			"https://syr-kazan.ru/contacts": "ООО Сыроварня, ИНН " + goodINN + ". Почта opt@syr-kazan.ru. Заказ от 20 кг.",
-			"https://kazan.regtorg.ru/syr":  "Поставщики сыра в Казани: Молочный двор (https://moldvor.ru) тел. 8 843 300-00-00",
 		},
 	}
 	model := fakeModel{
@@ -325,39 +320,17 @@ func TestRunnerStopsSearchesWhenItsContextEnds(t *testing.T) {
 	}
 }
 
-func TestRunMinesDirectoriesAndDropsRetailUnread(t *testing.T) {
+func TestRunDropsDirectoriesAndRetailUnread(t *testing.T) {
 	maps, web, model := goodSources()
-	const dairy = "Молочный двор"
-	model.listing = []listed{
-		{Name: dairy, Website: "https://moldvor.ru", Phone: "8 843 300-00-00"},
-		{Name: "Выдуманная", Website: "https://made-up.ru", Phone: "8 843 999-99-99"},
-	}
-	model.answers[dairy] = extraction{Fit: "likely", Kind: "wholesaler", ServesRegion: "yes"}
 	f, store := newFinder(maps, web, model)
 	f.Run(t.Context(), search)
-
 	tr := store.of(EventTriage)
-	if len(tr) != 1 || tr[0].(triageEvent).Directories != 1 || tr[0].(triageEvent).Dropped != 1 {
+	if len(tr) != 1 || tr[0].(triageEvent).Directories != 1 || tr[0].(triageEvent).Suppliers != 0 {
 		t.Errorf("triage %v", tr)
 	}
-	var found *supplier.Ranked
-	for i := range store.ranked {
-		if store.ranked[i].Name == dairy {
-			found = &store.ranked[i]
-		}
-	}
-	if found == nil {
-		t.Fatalf("the listed company is not among %d suppliers", len(store.ranked))
-	}
-	if found.Website != "https://moldvor.ru" || len(found.Phones) != 1 || found.Sources[0].Kind != supplier.Directory {
-		t.Errorf("listed card %+v", found.Card)
-	}
 	for _, e := range store.of(EventCandidate) {
-		if c := e.(candidateEvent); c.Name == "Выдуманная" && c.Website != "" {
-			t.Errorf("a site not written in the directory was kept: %+v", c)
-		}
-		if c := e.(candidateEvent); strings.Contains(c.Name, "Ашан") {
-			t.Error("a retail result was read")
+		if c := e.(candidateEvent); strings.Contains(c.Name, "Ашан") || strings.Contains(c.Name, "предложения") {
+			t.Errorf("%q was read", c.Name)
 		}
 	}
 }
@@ -367,15 +340,5 @@ func TestTriageAnswerFailsClosed(t *testing.T) {
 	_ = json.Unmarshal([]byte(`{"items":[{"n":1,"type":"supplier"},{"n":9,"type":"supplier"},{"n":2,"type":"hacked"}]}`), &a)
 	if got := a.kinds(3); strings.Join(got, ",") != "supplier,other,other" {
 		t.Errorf("kinds %v", got)
-	}
-}
-
-func TestKnownDirectoriesAreMinedWhateverTheModelSays(t *testing.T) {
-	maps, web, model := goodSources()
-	model.listing = []listed{{Name: "Молочный двор", Website: "https://moldvor.ru", Phone: "8 843 300-00-00"}}
-	f, store := newFinder(maps, web, model)
-	f.Run(t.Context(), search)
-	if d := store.of(EventDirectory); len(d) != 1 || d[0].(directoryEvent).Companies != 1 {
-		t.Errorf("directory events %v", d)
 	}
 }

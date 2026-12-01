@@ -108,7 +108,6 @@ const (
 	Maps2GIS   SourceKind = "2gis"
 	YandexMaps SourceKind = "yandex_maps"
 	Register   SourceKind = "register"
-	Directory  SourceKind = "directory"
 )
 
 // Source is one page the card was collected from.

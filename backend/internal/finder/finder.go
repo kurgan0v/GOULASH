@@ -187,16 +187,15 @@ func (r *run) run(ctx context.Context) ([]supplier.Ranked, *supplier.Advice, str
 	return ranked, r.advise(ctx, ranked), "", nil
 }
 
-// discover asks the maps and the search engine at once, sorts the search results and mines the directories they found.
+// discover asks the maps and the search engine at once and sorts the search results.
 func (r *run) discover(ctx context.Context) ([]*candidate, error) {
 	s := r.s
 	p := r.makePlan(ctx)
 
 	var (
-		mu          sync.Mutex
-		groups      = make([][]*candidate, 4)
-		directories []*candidate
-		failed      []error
+		mu     sync.Mutex
+		groups = make([][]*candidate, 3)
+		failed []error
 	)
 	report := func(source string, found int, cost float64, err error) {
 		r.journal.add(ctx, EventSource, sourceEvent{Source: source, Found: found, Failed: err != nil, CostUSD: cost})
@@ -225,14 +224,13 @@ func (r *run) discover(ctx context.Context) ([]*candidate, error) {
 		if err != nil {
 			return
 		}
-		groups[2], directories = r.triage(ctx, results)
+		groups[2] = r.triage(ctx, results)
 	})
 	wg.Wait()
 	if len(failed) == 3 {
 		return nil, errors.Join(failed...)
 	}
 
-	groups[3] = r.mineDirectories(ctx, directories)
 	found := 0
 	for _, g := range groups {
 		found += len(g)
@@ -287,8 +285,8 @@ func (r *run) searchWeb(ctx context.Context, queries []string) ([]yandex.Result,
 	return out, cost, nil
 }
 
-// triage has the model sort the search results by their snippets into suppliers and directories, dropping the rest unread.
-func (r *run) triage(ctx context.Context, results []yandex.Result) (suppliers, directories []*candidate) {
+// triage has the model sort the search results by their snippets, keeping the suppliers and dropping the rest unread.
+func (r *run) triage(ctx context.Context, results []yandex.Result) (suppliers []*candidate) {
 	kinds := make([]string, len(results))
 	var cost float64
 	for start := 0; start < len(results); start += triageBatch {
@@ -316,51 +314,14 @@ func (r *run) triage(ctx context.Context, results []yandex.Result) (suppliers, d
 		case k == resultSupplier && fromSERP(results[i]) != nil:
 			suppliers = append(suppliers, fromSERP(results[i]))
 			ev.Suppliers++
-		case k == resultDirectory && len(directories) < maxDirectories && fromDirectoryResult(results[i]) != nil:
-			directories = append(directories, fromDirectoryResult(results[i]))
+		case k == resultDirectory:
 			ev.Directories++
 		default:
 			ev.Dropped++
 		}
 	}
 	r.journal.add(ctx, EventTriage, ev)
-	return suppliers, directories
-}
-
-// mineDirectories reads the directory pages and turns the companies they list into candidates.
-func (r *run) mineDirectories(ctx context.Context, directories []*candidate) []*candidate {
-	var (
-		mu  sync.Mutex
-		out []*candidate
-	)
-	g, gctx := errgroup.WithContext(ctx)
-	for _, d := range directories {
-		g.Go(func() error {
-			page, err := r.Pages.Text(gctx, d.found)
-			if err != nil {
-				r.log.Info("reading a directory", "url", d.found, "err", err)
-				r.journal.add(gctx, EventDirectory, directoryEvent{Name: d.name, URL: d.found})
-				return nil
-			}
-			d.pages[d.found] = page.Text
-			var a directoryAnswer
-			usage, err := r.Model.JSON(gctx, directoryRequest(d, r.s.Category, r.s.Region), &a)
-			r.spent.model(usage)
-			var listed []*candidate
-			if err != nil {
-				r.log.Warn("reading a directory", "url", d.found, "err", err)
-			} else {
-				listed = fromListing(d, a.Companies)
-			}
-			r.journal.add(gctx, EventDirectory, directoryEvent{Name: d.name, URL: d.found, Companies: len(listed), CostUSD: usage.Cost})
-			mu.Lock()
-			defer mu.Unlock()
-			out = append(out, listed...)
-			return nil
-		})
-	}
-	_ = g.Wait()
-	return out
+	return suppliers
 }
 
 // readSites reads the page the search found, the home page and the contacts page of every candidate with a site.

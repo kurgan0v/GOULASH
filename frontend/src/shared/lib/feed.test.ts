@@ -1,7 +1,7 @@
 import { describe as suite, expect, it } from 'vitest';
 
 import { append, type Feed } from '@/entities/events';
-import type { SearchEvent } from '@/shared/api/client';
+import { parseEvent, type SearchEvent } from '@/shared/api/client';
 import { texts } from '@/shared/texts';
 
 import { describe } from './feed';
@@ -53,5 +53,13 @@ suite('describe', () => {
     });
     expect(line.text).toBe(texts.feed.sourceFailed('Яндекс Карты'));
     expect(line.tone).toBe('warn');
+  });
+});
+
+suite('an event of an unknown kind', () => {
+  it('is skipped instead of breaking the feed', () => {
+    expect(
+      parseEvent(JSON.stringify({ id: 9, at, kind: 'directory', data: { name: 'x' } })),
+    ).toBeNull();
   });
 });

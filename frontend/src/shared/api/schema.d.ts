@@ -178,7 +178,6 @@ export interface components {
         | 'plan'
         | 'source'
         | 'triage'
-        | 'directory'
         | 'merged'
         | 'sites'
         | 'candidate'
@@ -190,7 +189,6 @@ export interface components {
         | components['schemas']['PlanEvent']
         | components['schemas']['SourceEvent']
         | components['schemas']['TriageEvent']
-        | components['schemas']['DirectoryEvent']
         | components['schemas']['MergedEvent']
         | components['schemas']['SitesEvent']
         | components['schemas']['CandidateEvent']
@@ -214,12 +212,6 @@ export interface components {
       dropped: number;
       cost_usd: number;
     };
-    DirectoryEvent: {
-      name: string;
-      url: string;
-      companies: number;
-      cost_usd: number;
-    };
     SourceEvent: {
       /** @enum {string} */
       source: '2gis' | 'yandex_maps' | 'web';
@@ -240,7 +232,7 @@ export interface components {
     CandidateEvent: {
       name: string;
       website: string;
-      sources: ('web' | '2gis' | 'yandex_maps' | 'register' | 'directory')[];
+      sources: ('web' | '2gis' | 'yandex_maps' | 'register')[];
       pages: number;
       /** @enum {string} */
       verdict: 'kept' | 'likely' | 'dropped' | 'failed';
@@ -315,7 +307,7 @@ export interface components {
       url: string;
       title: string;
       /** @enum {string} */
-      kind: 'web' | '2gis' | 'yandex_maps' | 'register' | 'directory';
+      kind: 'web' | '2gis' | 'yandex_maps' | 'register';
     };
     /** @enum {string} */
     ShortlistStatus: 'new' | 'contacted' | 'negotiating' | 'rejected';

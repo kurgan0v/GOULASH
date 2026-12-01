@@ -17,7 +17,7 @@ var junkSites = []string{
 	"irecommend.ru", "otzovik.com", "alibaba.com", "made-in-china.com",
 }
 
-// directorySites list many companies: they are never a supplier's own site, but their pages can be mined.
+// directorySites list many companies: they are never a supplier's own site.
 var directorySites = []string{
 	"2gis.ru", "zoon.ru", "flamp.ru", "spravker.ru", "orgpage.ru", "yell.ru", "rusprofile.ru", "list-org.com",
 	"checko.ru", "pulscen.ru", "tiu.ru", "satom.ru", "regtorg.ru", "optlist.ru", "agroserver.ru", "supl.biz",
@@ -139,18 +139,6 @@ func fromSERP(r yandex.Result) *candidate {
 	c := &candidate{name: clean(r.Title, maxShort), snippet: clean(r.Snippet, maxSummary), found: u, titled: true, pages: map[string]string{}}
 	c.website, c.domain = rootOf(u), supplier.Domain(u)
 	c.addSource(supplier.Source{URL: u, Title: c.name, Kind: supplier.WebPage})
-	return c
-}
-
-// fromDirectoryResult turns a search result that is a directory page into a candidate whose page will be mined.
-func fromDirectoryResult(r yandex.Result) *candidate {
-	u, ok := supplier.NormalizeURL(r.URL)
-	if !ok || isJunk(supplier.Domain(u)) {
-		return nil
-	}
-	c := &candidate{name: clean(r.Title, maxShort), found: u, pages: map[string]string{}}
-	c.website, c.domain = rootOf(u), supplier.Domain(u)
-	c.addSource(supplier.Source{URL: u, Title: c.name, Kind: supplier.Directory})
 	return c
 }
 

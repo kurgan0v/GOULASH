@@ -86,7 +86,6 @@ export type SearchEvent = Pick<Schemas['SearchEvent'], 'id' | 'at'> &
     | { kind: 'plan'; data: Schemas['PlanEvent'] }
     | { kind: 'source'; data: Schemas['SourceEvent'] }
     | { kind: 'triage'; data: Schemas['TriageEvent'] }
-    | { kind: 'directory'; data: Schemas['DirectoryEvent'] }
     | { kind: 'merged'; data: Schemas['MergedEvent'] }
     | { kind: 'sites'; data: Schemas['SitesEvent'] }
     | { kind: 'candidate'; data: Schemas['CandidateEvent'] }
@@ -95,13 +94,28 @@ export type SearchEvent = Pick<Schemas['SearchEvent'], 'id' | 'at'> &
     | { kind: 'failed'; data: Schemas['FailedEvent'] }
   );
 
-/** Reads one message of the event stream; null for a message that is not an event. */
+const eventKinds: readonly string[] = [
+  'stage',
+  'plan',
+  'source',
+  'triage',
+  'merged',
+  'sites',
+  'candidate',
+  'company',
+  'done',
+  'failed',
+];
+
+/** Reads one message of the event stream; null for a message that is not an event of a known kind. */
 export function parseEvent(raw: string): SearchEvent | null {
   try {
     const v: unknown = JSON.parse(raw);
     if (typeof v !== 'object' || v === null || !('id' in v) || !('kind' in v) || !('data' in v)) {
       return null;
     }
+    // A journal written by an older version may hold kinds this interface no longer shows.
+    if (typeof v.kind !== 'string' || !eventKinds.includes(v.kind)) return null;
     // The stream is our own API, checked against the contract by its tests.
     return v as SearchEvent;
   } catch {
