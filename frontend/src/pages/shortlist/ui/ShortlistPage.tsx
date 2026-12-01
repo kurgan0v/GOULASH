@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router';
-import { Alert, Button, Empty, Skeleton } from 'antd';
+import { Button, Empty, Skeleton } from 'antd';
 
 import { useShortlist } from '@/entities/shortlist';
-import { errorMessage } from '@/shared/lib/format';
 import { useDocumentTitle } from '@/shared/lib/useDocumentTitle';
 import { texts } from '@/shared/texts';
+import { ErrorNotice } from '@/shared/ui/ErrorNotice';
 import { ShortlistTable } from '@/widgets/shortlist-table';
 
 export function ShortlistPage() {
@@ -12,8 +12,7 @@ export function ShortlistPage() {
   const shortlist = useShortlist();
 
   if (shortlist.isPending) return <Skeleton active paragraph={{ rows: 6 }} />;
-  if (shortlist.isError)
-    return <Alert type="error" showIcon title={errorMessage(shortlist.error)} />;
+  if (shortlist.isError) return <ErrorNotice error={shortlist.error} />;
 
   return (
     <>

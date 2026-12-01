@@ -1,10 +1,10 @@
 import { useNavigate } from '@tanstack/react-router';
-import { Alert, AutoComplete, Button, Form, Input } from 'antd';
+import { AutoComplete, Button, Form, Input } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 
 import { useStartSearch } from '@/entities/search';
-import { errorMessage } from '@/shared/lib/format';
 import { texts } from '@/shared/texts';
+import { ErrorNotice } from '@/shared/ui/ErrorNotice';
 
 interface Values {
   category: string;
@@ -115,7 +115,7 @@ export function SearchForm({ initial, withExamples = false }: Props) {
           </Form.Item>
         </div>
       </Form>
-      {start.isError && <Alert type="error" showIcon title={errorMessage(start.error)} />}
+      {start.isError && <ErrorNotice error={start.error} />}
       {withExamples && (
         <div className="examples">
           <span className="examples-label">{texts.home.examples}</span>

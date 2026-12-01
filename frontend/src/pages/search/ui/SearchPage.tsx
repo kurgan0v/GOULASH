@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
-import { Alert, Button, Collapse, Drawer, Empty, Result, Select, Skeleton } from 'antd';
+import { Button, Collapse, Drawer, Empty, Result, Select, Skeleton } from 'antd';
 import { useMemo, useState } from 'react';
 
 import {
@@ -12,9 +12,9 @@ import {
 import { filterAndSort, noFilters, type Filters, type Sort } from '@/entities/supplier';
 import { SearchForm } from '@/features/search-form';
 import { ApiError } from '@/shared/api/client';
-import { errorMessage } from '@/shared/lib/format';
 import { useDocumentTitle } from '@/shared/lib/useDocumentTitle';
 import { texts } from '@/shared/texts';
+import { ErrorNotice } from '@/shared/ui/ErrorNotice';
 import { NotFound } from '@/shared/ui/NotFound';
 import { AdviceCard } from '@/widgets/advice';
 import { RegistryBlock } from '@/widgets/registry';
@@ -48,17 +48,13 @@ export function SearchPage({ searchId }: { searchId: string }) {
   if (query.isPending) return <Skeleton active paragraph={{ rows: 8 }} />;
   if (query.isError) {
     if (query.error instanceof ApiError && query.error.code === 'not_found') return <NotFound />;
-    return <Alert type="error" showIcon title={errorMessage(query.error)} />;
+    return <ErrorNotice error={query.error} />;
   }
 
   const { search, suppliers } = query.data;
-  const header = (
-    <div className="search-header">
-      <h1 className="h1">{search.category}</h1>
-      <span className="region">{search.region}</span>
-      {search.status !== 'running' && search.costs.total_usd > 0 && (
-        <CostBadge costs={search.costs} />
-      )}
+  const form = (
+    <div className="search-again">
+      <SearchForm initial={{ category: search.category, region: search.region }} />
     </div>
   );
   const history = (
@@ -68,6 +64,12 @@ export function SearchPage({ searchId }: { searchId: string }) {
         {
           key: 'feed',
           label: texts.feed.show(feed.events.length),
+          extra:
+            search.costs.total_usd > 0 ? (
+              <span onClick={(e) => e.stopPropagation()}>
+                <CostBadge costs={search.costs} />
+              </span>
+            ) : null,
           children: <SearchFeed events={feed.events} live={false} />,
         },
       ]}
@@ -77,7 +79,7 @@ export function SearchPage({ searchId }: { searchId: string }) {
   if (search.status === 'running') {
     return (
       <>
-        {header}
+        {form}
         <SearchProgress search={search} events={feed.events} />
       </>
     );
@@ -87,7 +89,7 @@ export function SearchPage({ searchId }: { searchId: string }) {
     const code = search.error_code ?? 'internal';
     return (
       <>
-        {header}
+        {form}
         <Result
           status="warning"
           title={texts.searchErrors[code]}
@@ -109,7 +111,7 @@ export function SearchPage({ searchId }: { searchId: string }) {
             </Button>
           }
         />
-        {retry.isError && <Alert type="error" showIcon title={errorMessage(retry.error)} />}
+        {retry.isError && <ErrorNotice error={retry.error} />}
         {history}
       </>
     );
@@ -139,10 +141,7 @@ export function SearchPage({ searchId }: { searchId: string }) {
 
   return (
     <>
-      {header}
-      <div className="search-again">
-        <SearchForm initial={{ category: search.category, region: search.region }} />
-      </div>
+      {form}
       {history}
 
       {suppliers.length === 0 ? (
