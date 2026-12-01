@@ -33,9 +33,15 @@ export const theme: ThemeConfig = {
   components: {
     Button: { primaryShadow: 'none', defaultShadow: 'none', fontWeight: 600, borderRadiusLG: 16 },
     Card: { paddingLG: 24, borderRadiusLG: 24 },
-    Input: { activeShadow: '0 0 0 2px #E3EDE8' },
+    Input: {
+      hoverBorderColor: '#8C877F',
+      activeBorderColor: '#1F1D1A',
+      activeShadow: '0 0 0 3px rgba(31, 29, 26, 0.08)',
+    },
     Select: {
-      activeOutlineColor: '#E3EDE8',
+      hoverBorderColor: '#8C877F',
+      activeBorderColor: '#1F1D1A',
+      activeOutlineColor: 'rgba(31, 29, 26, 0.08)',
       optionSelectedBg: '#FFFFFF',
       optionSelectedColor: '#1F1D1A',
       optionSelectedFontWeight: 600,

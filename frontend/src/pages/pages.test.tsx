@@ -281,6 +281,20 @@ describe('search feed', () => {
 });
 
 describe('home page', () => {
+  it('types an example into the form', async () => {
+    mockApi((_m, path) =>
+      path === '/shortlist'
+        ? { status: 200, body: { items: [] } }
+        : { status: 200, body: { searches: [] } },
+    );
+    renderApp('/');
+    const example = texts.exampleCategories[0];
+    await userEvent.click(await screen.findByRole('button', { name: example }));
+    await waitFor(() => {
+      expect(screen.getByRole('textbox', { name: texts.form.category })).toHaveValue(example);
+    });
+  });
+
   it('starts a search and opens it', async () => {
     const calls = mockApi((method, path) => {
       if (path === '/shortlist') return { status: 200, body: { items: [] } };

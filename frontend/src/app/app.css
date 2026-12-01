@@ -29,6 +29,10 @@
   box-sizing: border-box;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 html,
 body {
   margin: 0;
@@ -80,6 +84,7 @@ a:hover {
   backdrop-filter: blur(12px);
   color: var(--ink);
   border-radius: 999px;
+  border: 1px solid var(--line);
   box-shadow: 0 4px 24px rgb(31 29 26 / 6%);
 }
 
@@ -230,8 +235,8 @@ a:hover {
 .examples {
   margin-top: 16px;
   display: flex;
-  gap: 8px 12px;
-  align-items: baseline;
+  flex-direction: column;
+  gap: 8px;
   color: var(--ink-3);
   font-size: 14px;
 }
@@ -654,14 +659,16 @@ a:hover {
 
 /* Feed of the search. */
 .feed {
+  list-style: none;
+  margin: 0;
+  padding: 16px 4px 8px;
   max-height: 420px;
   overflow-y: auto;
-  padding: 16px 4px 8px;
   scrollbar-width: none;
   mask-image: linear-gradient(
     to bottom,
     transparent 0,
-    #000 24px,
+    #000 16px,
     #000 calc(100% - 32px),
     transparent 100%
   );
@@ -671,19 +678,50 @@ a:hover {
   display: none;
 }
 
-.feed-line {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
+/* Icon, text and cost in fixed columns; the icon sits on the first line of the text. */
+.feed-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 64px;
+  gap: 12px;
+  align-items: start;
+  padding: 6px 0;
+  line-height: 24px;
 }
 
-.feed-bad {
+.feed-icon {
+  height: 24px;
+  display: grid;
+  place-items: center;
+  color: var(--ink-3);
+}
+
+.feed-ok .feed-icon {
+  color: var(--accent);
+}
+
+.feed-warn .feed-icon {
+  color: var(--warn);
+}
+
+.feed-bad .feed-icon {
+  color: var(--ink-4);
+}
+
+.feed-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 2px solid var(--ink-4);
+}
+
+.feed-bad .feed-text {
   color: var(--ink-3);
 }
 
 .feed-cost {
+  text-align: right;
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -809,11 +847,6 @@ a:hover {
   .hero p {
     font-size: 16px;
     margin-bottom: 24px;
-  }
-
-  .examples {
-    flex-direction: column;
-    align-items: stretch;
   }
 
   .examples-list {
@@ -973,4 +1006,10 @@ a:hover {
   .registry-links {
     white-space: normal;
   }
+}
+
+/* Page changes cross-fade through the View Transitions of the browser. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.2s;
 }

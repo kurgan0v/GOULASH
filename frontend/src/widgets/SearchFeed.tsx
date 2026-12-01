@@ -4,7 +4,6 @@ import {
   ExclamationCircleFilled,
   LoadingOutlined,
 } from '@ant-design/icons';
-import { Timeline, Typography } from 'antd';
 import type { ReactNode } from 'react';
 
 import type { SearchEvent } from '@/shared/api/client';
@@ -13,10 +12,10 @@ import { formatUSD } from '@/shared/lib/money';
 import { texts } from '@/shared/texts';
 
 const icons: Record<Line['tone'], ReactNode> = {
-  ok: <CheckCircleFilled style={{ color: '#15803d' }} />,
-  bad: <CloseCircleFilled style={{ color: '#9ca3af' }} />,
-  warn: <ExclamationCircleFilled style={{ color: '#b45309' }} />,
-  info: undefined,
+  ok: <CheckCircleFilled />,
+  bad: <CloseCircleFilled />,
+  warn: <ExclamationCircleFilled />,
+  info: <span className="feed-dot" />,
 };
 
 interface Props {
@@ -24,30 +23,32 @@ interface Props {
   live: boolean;
 }
 
-/** The journal of a search as a timeline; while live, the last line spins. */
+/** The journal of a search: an icon, the step in words and its cost in a column of its own; while live, the last line spins. */
 export function SearchFeed({ events, live }: Props) {
   if (events.length === 0) {
-    return <Typography.Text type="secondary">{texts.feed.waiting}</Typography.Text>;
+    return <p className="muted">{texts.feed.waiting}</p>;
   }
-  const items = events.map((ev) => {
-    const line = describe(ev);
-    return {
-      key: ev.id,
-      icon: icons[line.tone],
-      content: (
-        <span className={`feed-line feed-${line.tone}`}>
-          {line.text}
-          {line.cost !== undefined && line.cost > 0 && (
-            <span className="feed-cost">{formatUSD(line.cost)}</span>
-          )}
-        </span>
-      ),
-    };
-  });
-  if (live) items.push({ key: -1, icon: <LoadingOutlined />, content: <span /> });
   return (
-    <div className="feed" aria-live="polite">
-      <Timeline items={items} />
-    </div>
+    <ol className="feed" aria-live="polite">
+      {events.map((ev) => {
+        const line = describe(ev);
+        return (
+          <li key={ev.id} className={`feed-row feed-${line.tone}`}>
+            <span className="feed-icon">{icons[line.tone]}</span>
+            <span className="feed-text">{line.text}</span>
+            <span className="feed-cost">
+              {line.cost !== undefined && line.cost > 0 ? formatUSD(line.cost) : ''}
+            </span>
+          </li>
+        );
+      })}
+      {live && (
+        <li className="feed-row">
+          <span className="feed-icon">
+            <LoadingOutlined />
+          </span>
+        </li>
+      )}
+    </ol>
   );
 }

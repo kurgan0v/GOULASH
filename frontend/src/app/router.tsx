@@ -37,6 +37,7 @@ export function createAppRouter(history?: RouterHistory) {
   return createRouter({
     routeTree,
     defaultPreload: 'intent',
+    defaultViewTransition: true,
     scrollRestoration: true,
     ...(history ? { history } : {}),
   });

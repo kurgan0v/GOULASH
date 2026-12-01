@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Alert, AutoComplete, Button, Form, Input } from 'antd';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useStartSearch } from '@/entities/queries';
 import { errorMessage } from '@/shared/lib/format';
@@ -13,6 +13,9 @@ interface Values {
 
 /** The same rule the API checks: letters, digits, spaces and ordinary punctuation. */
 const fieldPattern = /^[\p{L}\p{N} .,\-–()/&«»"'№+%:]+$/u;
+
+/** Delay between the letters of an example typed into the form. */
+const typingStepMs = 22;
 
 const rules = (required: string, max: number) => [
   { required: true, whitespace: true, message: required },
@@ -30,6 +33,29 @@ export function SearchForm({ initial, withExamples = false }: Props) {
   const start = useStartSearch();
   const navigate = useNavigate();
   const [regionQuery, setRegionQuery] = useState('');
+  const typing = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearInterval(typing.current), []);
+
+  // Types the example into the field letter by letter, then moves to the city; at once when the system asks for less motion.
+  const fillExample = (example: string) => {
+    window.clearInterval(typing.current);
+    const done = () => document.getElementById('region')?.focus();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      form.setFieldValue('category', example);
+      done();
+      return;
+    }
+    let n = 0;
+    typing.current = window.setInterval(() => {
+      n++;
+      form.setFieldValue('category', example.slice(0, n));
+      if (n >= example.length) {
+        window.clearInterval(typing.current);
+        done();
+      }
+    }, typingStepMs);
+  };
 
   const cities = texts.cities
     .filter((c) => c.toLowerCase().includes(regionQuery.trim().toLowerCase()))
@@ -95,12 +121,7 @@ export function SearchForm({ initial, withExamples = false }: Props) {
           <span className="examples-label">{texts.home.examples}</span>
           <div className="examples-list">
             {texts.exampleCategories.map((c) => (
-              <button
-                key={c}
-                type="button"
-                className="chip"
-                onClick={() => form.setFieldValue('category', c)}
-              >
+              <button key={c} type="button" className="chip" onClick={() => fillExample(c)}>
                 {c}
               </button>
             ))}
