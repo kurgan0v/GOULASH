@@ -1,0 +1,223 @@
+package finder
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"goulash/internal/apify"
+	"goulash/internal/llm"
+	"goulash/internal/storage"
+	"goulash/internal/supplier"
+	"goulash/internal/tavily"
+)
+
+var errDown = errors.New("service down")
+
+type fakeMaps struct {
+	gis, yandex []apify.Place
+	err         error
+}
+
+func (m fakeMaps) Search2GIS(context.Context, apify.Search) ([]apify.Place, error) {
+	return m.gis, m.err
+}
+func (m fakeMaps) SearchYandex(context.Context, apify.Search) ([]apify.Place, error) {
+	return m.yandex, m.err
+}
+
+type fakeWeb struct {
+	results []tavily.Result
+	pages   map[string]string
+	err     error
+}
+
+func (w fakeWeb) Search(context.Context, tavily.Search) ([]tavily.Result, error) {
+	return w.results, w.err
+}
+func (w fakeWeb) Extract(_ context.Context, urls []string) ([]tavily.Page, error) {
+	var out []tavily.Page
+	for _, u := range urls {
+		if t, ok := w.pages[u]; ok {
+			out = append(out, tavily.Page{URL: u, RawContent: t})
+		}
+	}
+	return out, nil
+}
+
+// fakeModel answers about a candidate by the first line of the material that names it.
+type fakeModel struct {
+	answers map[string]extraction
+	advice  supplier.Advice
+	err     error
+}
+
+func (m fakeModel) JSON(_ context.Context, r llm.Request, out any) (llm.Usage, error) {
+	if m.err != nil {
+		return llm.Usage{}, m.err
+	}
+	var v any = m.advice
+	if r.Name == "supplier" {
+		v = extraction{Relevant: false}
+		for name, e := range m.answers {
+			if strings.Contains(r.User, "- название: "+name+"\n") {
+				v = e
+			}
+		}
+	}
+	b, _ := json.Marshal(v)
+	return llm.Usage{Cost: 0.001}, json.Unmarshal(b, out)
+}
+
+type fakeRegister map[string]*supplier.Company
+
+func (r fakeRegister) FindByINN(_ context.Context, inn string) (*supplier.Company, error) {
+	return r[inn], nil
+}
+
+type fakeStore struct {
+	mu     sync.Mutex
+	stages []string
+	ranked []supplier.Ranked
+	advice *supplier.Advice
+	failed string
+	cost   float64
+}
+
+func (s *fakeStore) SetProgress(_ context.Context, _, stage string, _, _ int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.stages) == 0 || s.stages[len(s.stages)-1] != stage {
+		s.stages = append(s.stages, stage)
+	}
+	return nil
+}
+
+func (s *fakeStore) Finish(_ context.Context, _ string, r []supplier.Ranked, a *supplier.Advice, cost float64) error {
+	s.ranked, s.advice, s.cost = r, a, cost
+	return nil
+}
+
+func (s *fakeStore) Fail(_ context.Context, _, code string, cost float64) error {
+	s.failed, s.cost = code, cost
+	return nil
+}
+
+const (
+	goodName = "Сыроварня Казань"
+	cafeName = "Кафе Сырник"
+	goodINN  = "7707083893"
+)
+
+var search = storage.Search{ID: "s1", Category: "сыр", Region: "Казань"}
+
+func newFinder(maps Maps, web Web, model Model) (*Finder, *fakeStore) {
+	store := &fakeStore{}
+	return &Finder{
+		Maps: maps, Web: web, Model: model, Store: store,
+		Register: fakeRegister{goodINN: {Name: "ООО Сыроварня", Status: supplier.Active, RegisteredAt: time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)}},
+		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now:      func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
+	}, store
+}
+
+func goodSources() (fakeMaps, fakeWeb, fakeModel) {
+	maps := fakeMaps{
+		gis: []apify.Place{
+			{Name: goodName, Phone: "+78432000000", Website: "https://syr-kazan.ru", Rating: 4.8, Reviews: 25, URL: "https://2gis.ru/kazan/firm/1"},
+			{Name: cafeName, Phone: "+78432111111", URL: "https://2gis.ru/kazan/firm/2"},
+		},
+		yandex: []apify.Place{{Name: goodName, Phone: "+7 843 200-00-00", URL: "https://yandex.ru/maps/org/1/"}},
+	}
+	web := fakeWeb{pages: map[string]string{
+		"https://syr-kazan.ru/contacts": "ООО Сыроварня, ИНН " + goodINN + ". Почта opt@syr-kazan.ru. Заказ от 20 кг.",
+	}}
+	model := fakeModel{
+		answers: map[string]extraction{goodName: {
+			Relevant: true, Kind: "manufacturer", ServesRegion: "yes", MinOrder: "от 20 кг",
+			Certificates: []string{"ХАССП"}, INN: goodINN, Emails: []string{"opt@syr-kazan.ru", "made-up@syr-kazan.ru"},
+		}},
+		advice: supplier.Advice{Summary: "Начните с сыроварни", Picks: []supplier.Pick{{Position: 1, Why: "производитель"}, {Position: 7, Why: "нет такого"}}},
+	}
+	return maps, web, model
+}
+
+func TestRunFindsChecksAndRanksSuppliers(t *testing.T) {
+	maps, web, model := goodSources()
+	f, store := newFinder(maps, web, model)
+	f.Run(t.Context(), search)
+
+	if store.failed != "" {
+		t.Fatalf("failed with %s", store.failed)
+	}
+	if len(store.ranked) != 1 {
+		t.Fatalf("%d suppliers, want only the relevant one", len(store.ranked))
+	}
+	got := store.ranked[0]
+	if got.Name != goodName || got.MinOrder != "от 20 кг" || got.Company == nil || got.Company.Status != supplier.Active {
+		t.Errorf("card %+v", got.Card)
+	}
+	if len(got.Emails) != 1 || got.Emails[0] != "opt@syr-kazan.ru" {
+		t.Errorf("emails %v", got.Emails)
+	}
+	if len(got.Sources) != 3 { // 2GIS, Yandex Maps, the register
+		t.Errorf("sources %v", got.Sources)
+	}
+	if store.advice == nil || len(store.advice.Picks) != 1 {
+		t.Errorf("advice %+v: a pick outside the list was kept", store.advice)
+	}
+	want := []string{StageDiscovering, StageReading, StageAnalyzing, StageChecking, StageRanking}
+	if strings.Join(store.stages, ",") != strings.Join(want, ",") {
+		t.Errorf("stages %v", store.stages)
+	}
+	if store.cost <= 0 {
+		t.Error("the cost of the model was not recorded")
+	}
+}
+
+func TestRunSurvivesOneSourceDown(t *testing.T) {
+	_, web, model := goodSources()
+	web.results = []tavily.Result{{URL: "https://syr-kazan.ru/opt", Title: goodName, RawContent: "Сыр оптом. +7 843 200-00-00"}}
+	f, store := newFinder(fakeMaps{err: errDown}, web, model)
+	f.Run(t.Context(), search)
+	if store.failed != "" || len(store.ranked) != 1 {
+		t.Errorf("failed %q, %d suppliers", store.failed, len(store.ranked))
+	}
+}
+
+func TestRunFailsWhenEverySourceIsDown(t *testing.T) {
+	_, _, model := goodSources()
+	f, store := newFinder(fakeMaps{err: errDown}, fakeWeb{err: errDown}, model)
+	f.Run(t.Context(), search)
+	if store.failed != ErrorSourcesUnavailable {
+		t.Errorf("failed %q", store.failed)
+	}
+}
+
+func TestRunFailsWhenTheModelIsDown(t *testing.T) {
+	maps, web, _ := goodSources()
+	f, store := newFinder(maps, web, fakeModel{err: errDown})
+	f.Run(t.Context(), search)
+	if store.failed != ErrorAnalysisFailed {
+		t.Errorf("failed %q", store.failed)
+	}
+}
+
+func TestRunnerStopsSearchesWhenItsContextEnds(t *testing.T) {
+	maps, web, model := goodSources()
+	f, store := newFinder(maps, web, model)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	r := NewRunner(ctx, f, 1)
+	r.Start(search)
+	r.Wait()
+	if store.failed != ErrorInterrupted {
+		t.Errorf("failed %q, want %q", store.failed, ErrorInterrupted)
+	}
+}

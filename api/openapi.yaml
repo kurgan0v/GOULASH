@@ -1,0 +1,294 @@
+openapi: 3.1.0
+info:
+  title: Goulash supplier search
+  version: 1.0.0
+  description: |
+    API of the food supplier search. It is called from the same origin as the web interface;
+    a visitor is identified by an HttpOnly cookie the API sets on the first request.
+    Every error is {"error": "<code>"}.
+servers:
+  - url: /api
+paths:
+  /health:
+    get:
+      operationId: health
+      responses:
+        "200":
+          description: The service and its database answer.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+        default: { $ref: "#/components/responses/Error" }
+  /searches:
+    get:
+      operationId: listSearches
+      summary: The visitor's latest searches, newest first.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [searches]
+                properties:
+                  searches:
+                    type: array
+                    items: { $ref: "#/components/schemas/Search" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: startSearch
+      summary: Starts a search, or joins a running or fresh one of the same query.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [category, region]
+              properties:
+                category: { type: string, minLength: 2, maxLength: 100 }
+                region: { type: string, minLength: 2, maxLength: 80 }
+      responses:
+        "200":
+          description: The search to follow.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [search]
+                properties:
+                  search: { $ref: "#/components/schemas/Search" }
+        default: { $ref: "#/components/responses/Error" }
+  /searches/{id}:
+    get:
+      operationId: getSearch
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The search and its suppliers, best first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [search, suppliers]
+                properties:
+                  search: { $ref: "#/components/schemas/Search" }
+                  suppliers:
+                    type: array
+                    items: { $ref: "#/components/schemas/Supplier" }
+        default: { $ref: "#/components/responses/Error" }
+  /shortlist:
+    get:
+      operationId: listShortlist
+      summary: The visitor's saved suppliers, most recently changed first.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ShortlistItem" }
+        default: { $ref: "#/components/responses/Error" }
+  /shortlist/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: saveSupplier
+      summary: Saves a supplier or changes its status and note.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status, note]
+              properties:
+                status: { $ref: "#/components/schemas/ShortlistStatus" }
+                note: { type: string, maxLength: 2000 }
+      responses:
+        "200":
+          description: The saved entry.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [saved]
+                properties:
+                  saved: { $ref: "#/components/schemas/Saved" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: unsaveSupplier
+      responses:
+        "204": { description: "Removed, or was not saved." }
+        default: { $ref: "#/components/responses/Error" }
+components:
+  responses:
+    Error:
+      description: |
+        invalid_request, invalid_category, invalid_region, invalid_status, invalid_note, too_large,
+        not_found, cross_origin, rate_limited (with Retry-After), daily_budget_exhausted, internal.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          enum: [invalid_request, invalid_category, invalid_region, invalid_status, invalid_note, too_large,
+            not_found, cross_origin, rate_limited, daily_budget_exhausted, internal]
+    Search:
+      type: object
+      required: [id, category, region, status, stage, found, checked, error_code, advice, created_at, finished_at]
+      properties:
+        id: { type: string, format: uuid }
+        category: { type: string }
+        region: { type: string }
+        status: { type: string, enum: [running, done, failed] }
+        stage:
+          type: string
+          enum: [queued, discovering, reading_sites, analyzing, checking_companies, ranking, done, failed]
+        found: { type: integer, description: Candidates the sources returned. }
+        checked: { type: integer, description: Candidates read so far. }
+        error_code:
+          oneOf:
+            - type: "null"
+            - type: string
+              enum: [sources_unavailable, analysis_failed, timeout, interrupted, internal]
+        advice:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Advice"
+        created_at: { type: string, format: date-time }
+        finished_at:
+          oneOf:
+            - type: "null"
+            - { type: string, format: date-time }
+    Advice:
+      type: object
+      required: [summary, picks]
+      properties:
+        summary: { type: string }
+        picks:
+          type: array
+          items:
+            type: object
+            required: [position, why]
+            properties:
+              position: { type: integer, minimum: 1 }
+              why: { type: string }
+    Reason:
+      type: object
+      required: [code, points]
+      properties:
+        code:
+          type: string
+          enum: [serves_region, wrong_region, company_inactive, established_company, manufacturer, distributor,
+            has_phone, has_email, no_contacts, has_website, has_certificates, has_min_order, has_price,
+            has_delivery, well_rated]
+        points: { type: integer }
+    Rating:
+      type: object
+      required: [value, reviews, source]
+      properties:
+        value: { type: number }
+        reviews: { type: integer }
+        source: { type: string, enum: [2gis, yandex_maps] }
+    Company:
+      type: object
+      required: [name, status, registered_at, okved, address]
+      properties:
+        name: { type: string }
+        status: { type: string, enum: [active, liquidating, liquidated, bankrupt, reorganizing] }
+        registered_at:
+          oneOf:
+            - type: "null"
+            - { type: string, format: date-time }
+        okved: { type: string }
+        address: { type: string }
+    Source:
+      type: object
+      required: [url, title, kind]
+      properties:
+        url: { type: string, format: uri }
+        title: { type: string }
+        kind: { type: string, enum: [web, 2gis, yandex_maps, register] }
+    ShortlistStatus:
+      type: string
+      enum: [new, contacted, negotiating, rejected]
+    Saved:
+      type: object
+      required: [status, note, updated_at]
+      properties:
+        status: { $ref: "#/components/schemas/ShortlistStatus" }
+        note: { type: string }
+        updated_at: { type: string, format: date-time }
+    Supplier:
+      type: object
+      required: [id, position, score, reasons, name, summary, kind, products, website, phones, emails, address, inn,
+        regions, serves_region, min_order, price, certificates, delivery, rating, company, sources, saved]
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer, minimum: 1 }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        reasons:
+          type: array
+          items: { $ref: "#/components/schemas/Reason" }
+        name: { type: string }
+        summary: { type: string }
+        kind: { type: string, enum: [manufacturer, distributor, wholesaler, importer, unknown, ""] }
+        products: { type: array, items: { type: string } }
+        website: { type: string, description: An http(s) URL or empty. }
+        phones: { type: array, items: { type: string } }
+        emails: { type: array, items: { type: string } }
+        address: { type: string }
+        inn: { type: string }
+        regions: { type: array, items: { type: string } }
+        serves_region: { type: string, enum: ["yes", "no", unknown, ""] }
+        min_order: { type: string }
+        price: { type: string }
+        certificates: { type: array, items: { type: string } }
+        delivery: { type: string }
+        rating:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Rating"
+        company:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Company"
+        sources:
+          type: array
+          items: { $ref: "#/components/schemas/Source" }
+        saved:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/Saved"
+    ShortlistItem:
+      allOf:
+        - $ref: "#/components/schemas/Supplier"
+        - type: object
+          required: [search]
+          properties:
+            search:
+              type: object
+              required: [id, category, region]
+              properties:
+                id: { type: string, format: uuid }
+                category: { type: string }
+                region: { type: string }

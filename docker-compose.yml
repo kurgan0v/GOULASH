@@ -1,0 +1,43 @@
+# The whole service: PostgreSQL and the server with the web interface, on http://127.0.0.1:8080.
+# Keys and passwords come from .env next to this file; see .env.example.
+#   docker compose up -d --build
+name: goulash
+
+services:
+  postgres:
+    # Keep the version in sync with docker-compose.dev.yml and .github/workflows/ci.yml.
+    image: postgres:18.7-alpine3.24
+    environment:
+      POSTGRES_USER: goulash
+      POSTGRES_DB: goulash
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD, see .env.example}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username", "goulash"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://goulash:${POSTGRES_PASSWORD}@postgres:5432/goulash?sslmode=disable
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY, see .env.example}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:?set TAVILY_API_KEY, see .env.example}
+      APIFY_TOKEN: ${APIFY_TOKEN:?set APIFY_TOKEN, see .env.example}
+      DADATA_API_KEY: ${DADATA_API_KEY:?set DADATA_API_KEY, see .env.example}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      DAILY_SEARCH_BUDGET: ${DAILY_SEARCH_BUDGET:-100}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
