@@ -20,7 +20,9 @@ const (
 	EnvDatabaseURL       = "DATABASE_URL"
 	EnvOpenRouterKey     = "OPENROUTER_API_KEY"
 	EnvOpenRouterModel   = "OPENROUTER_MODEL"
-	EnvTavilyKey         = "TAVILY_API_KEY"
+	EnvYandexKey         = "YANDEX_SEARCH_API_KEY"
+	EnvYandexFolder      = "YANDEX_FOLDER_ID"
+	EnvRubPerUSD         = "RUB_PER_USD"
 	EnvApifyToken        = "APIFY_TOKEN"
 	EnvDaDataKey         = "DADATA_API_KEY"
 	EnvTrustedProxies    = "TRUSTED_PROXIES"
@@ -36,6 +38,8 @@ const (
 	DefaultModel             = "anthropic/claude-haiku-5.5"
 	DefaultDailySearchBudget = 100
 	DefaultParallelSearches  = 3
+	// DefaultRubPerUSD converts the price of the search engine into dollars; set the current rate in RUB_PER_USD.
+	DefaultRubPerUSD = 80
 )
 
 // Config is the validated configuration of the server.
@@ -46,9 +50,11 @@ type Config struct {
 	OpenRouterKey Secret
 	// Model is the OpenRouter model ID, like "anthropic/claude-haiku-5.5".
 	Model     string
-	TavilyKey Secret
-	ApifyKey  Secret
-	DaDataKey Secret
+	YandexKey Secret
+	// YandexFolder is the Yandex Cloud folder the search engine bills.
+	YandexFolder string
+	ApifyKey     Secret
+	DaDataKey    Secret
 
 	// TrustedProxies are the networks of the reverse proxies whose X-Forwarded-For names the
 	// client. Empty means the direct peer is always the client.
@@ -61,6 +67,8 @@ type Config struct {
 	ParallelSearches int
 	// StaticDir, when set, is the built web interface the server also serves.
 	StaticDir string
+	// RubPerUSD is the exchange rate the costs are shown with.
+	RubPerUSD float64
 }
 
 // LookupFunc reads one environment variable; os.LookupEnv is the production one.
@@ -98,7 +106,8 @@ func Load(lookup LookupFunc) (Config, error) {
 		DatabaseURL:       secret(EnvDatabaseURL),
 		OpenRouterKey:     secret(EnvOpenRouterKey),
 		Model:             cmpOr(get(EnvOpenRouterModel), DefaultModel),
-		TavilyKey:         secret(EnvTavilyKey),
+		YandexKey:         secret(EnvYandexKey),
+		YandexFolder:      get(EnvYandexFolder),
 		ApifyKey:          secret(EnvApifyToken),
 		DaDataKey:         secret(EnvDaDataKey),
 		CookieSecure:      true,
@@ -106,6 +115,10 @@ func Load(lookup LookupFunc) (Config, error) {
 		ParallelSearches:  number(EnvParallelSearches, DefaultParallelSearches, 1, 32),
 		StaticDir:         get(EnvStaticDir),
 	}
+	if cfg.YandexFolder == "" {
+		errs = append(errs, fmt.Errorf("%s is required", EnvYandexFolder))
+	}
+	cfg.RubPerUSD = float64(number(EnvRubPerUSD, DefaultRubPerUSD, 1, 1000))
 	if _, _, err := net.SplitHostPort(cfg.HTTPAddr); err != nil {
 		errs = append(errs, fmt.Errorf("%s must be host:port, like :8080", EnvHTTPAddr))
 	}

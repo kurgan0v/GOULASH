@@ -25,6 +25,17 @@ const (
 	Unknown Fit = "unknown"
 )
 
+// CategoryFit is how surely a supplier sells the searched product.
+type CategoryFit string
+
+// The values of a CategoryFit.
+const (
+	// Exact means the sources name the product.
+	Exact CategoryFit = "exact"
+	// Likely means the supplier deals in the group of the product but the sources do not name it.
+	Likely CategoryFit = "likely"
+)
+
 // Card is everything the service collected about one supplier. Empty strings and slices mean
 // the sources did not say.
 type Card struct {
@@ -32,6 +43,8 @@ type Card struct {
 	Summary  string   `json:"summary"`
 	Kind     Kind     `json:"kind"`
 	Products []string `json:"products"`
+	// CategoryFit is whether the sources name the searched product.
+	CategoryFit CategoryFit `json:"category_fit"`
 
 	Website string   `json:"website"`
 	Phones  []string `json:"phones"`
@@ -95,6 +108,7 @@ const (
 	Maps2GIS   SourceKind = "2gis"
 	YandexMaps SourceKind = "yandex_maps"
 	Register   SourceKind = "register"
+	Directory  SourceKind = "directory"
 )
 
 // Source is one page the card was collected from.

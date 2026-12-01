@@ -5,7 +5,7 @@ import {
   PhoneOutlined,
   StarFilled,
 } from '@ant-design/icons';
-import { Card, Checkbox, Tag, Typography } from 'antd';
+import { Card, Checkbox, Tag, Tooltip, Typography } from 'antd';
 import type { ReactNode } from 'react';
 
 import type { Supplier } from '@/shared/api/client';
@@ -50,6 +50,11 @@ export function SupplierCard({ supplier: s, searchId, compared, onCompare }: Pro
             <Tag color={s.kind === 'manufacturer' ? 'geekblue' : undefined}>
               {texts.kinds[s.kind]}
             </Tag>
+            {s.category_fit === 'likely' && (
+              <Tooltip title={texts.card.likelyHint}>
+                <Tag color="gold">{texts.card.likely}</Tag>
+              </Tooltip>
+            )}
             <RegionTag supplier={s} />
             <CompanyTag supplier={s} />
             {s.rating && (

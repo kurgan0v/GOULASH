@@ -1,11 +1,4 @@
-// Package finder runs a search for suppliers: it asks the maps and the web who supplies a
-// category in a region, merges what they found into companies, reads their sites, has a model
-// pull out the terms a buyer needs, checks the companies in the register, ranks them and writes
-// a short advice on whom to contact first.
-//
-// Every value on a card comes from a source: the model only reads and sorts, and what it says
-// about contacts and the INN is kept only when the sources contain it. Every step writes an
-// event to the journal of the search, with what it found and what it cost.
+// Package finder finds suppliers of a product in a region, reads their sites, checks them and ranks them, journaling every step.
 package finder
 
 import (
@@ -21,10 +14,11 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"goulash/internal/apify"
+	"goulash/internal/fetch"
 	"goulash/internal/llm"
 	"goulash/internal/storage"
 	"goulash/internal/supplier"
-	"goulash/internal/tavily"
+	"goulash/internal/yandex"
 )
 
 // Maps finds organisations on 2GIS and Yandex Maps and estimates what a run cost.
@@ -33,10 +27,14 @@ type Maps interface {
 	SearchYandex(ctx context.Context, s apify.Search) ([]apify.Place, float64, error)
 }
 
-// Web searches the web and reads pages, reporting the credits each call cost.
-type Web interface {
-	Search(ctx context.Context, s tavily.Search) ([]tavily.Result, float64, error)
-	Extract(ctx context.Context, urls []string) ([]tavily.Page, float64, error)
+// WebSearch searches the web.
+type WebSearch interface {
+	Search(ctx context.Context, q yandex.Query) ([]yandex.Result, error)
+}
+
+// Pages reads web pages as text.
+type Pages interface {
+	Text(ctx context.Context, url string) (fetch.Page, error)
 }
 
 // Model answers with JSON of a schema.
@@ -75,29 +73,32 @@ const (
 	ErrorInternal           = "internal"
 )
 
-// Limits of one search. They bound its cost: places are paid on the maps, pages on the web, and
-// each candidate is one answer of the model.
+// Limits of one search; each bounds a paid or slow step.
 const (
 	maps2GISItems     = 20
 	mapsYandexItems   = 16
-	webResults        = 8
-	maxCandidates     = 30
+	webResults        = 50
+	maxCandidates     = 45
 	maxResults        = 25
-	analyzeParallel   = 6
+	pagesPerCandidate = 3
+	fetchParallel     = 8
+	analyzeParallel   = 10
 	registerParallel  = 4
-	maxExtractURLs    = 2 * tavily.MaxExtractURLs
 	candidateDeadline = 60 * time.Second
 )
 
 // Finder runs searches.
 type Finder struct {
 	Maps     Maps
-	Web      Web
+	Search   WebSearch
+	Pages    Pages
 	Model    Model
 	Register Register
 	Store    Store
 	Logger   *slog.Logger
 	Now      func() time.Time
+	// RubPerUSD converts the price of the search engine, in roubles, into dollars.
+	RubPerUSD float64
 }
 
 // run is one search being run.
@@ -109,13 +110,12 @@ type run struct {
 	spent   *costs
 }
 
-// Run runs the search and records its outcome; it does not return an error because the outcome,
-// failure included, is in the store.
+// Run runs the search and records its outcome, failure included, in the store.
 func (f *Finder) Run(ctx context.Context, s storage.Search) {
 	log := f.Logger.With("search", s.ID)
 	r := &run{Finder: f, s: s, log: log, journal: journal{store: f.Store, id: s.ID, log: log}, spent: &costs{}}
 	ranked, advice, code, err := r.run(ctx)
-	// The outcome is recorded even when ctx has ended: a search must not stay running forever.
+	// The outcome is recorded even when ctx has ended, so a search never stays running.
 	store, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	spent := r.spent.total()
@@ -187,20 +187,16 @@ func (r *run) run(ctx context.Context) ([]supplier.Ranked, *supplier.Advice, str
 	return ranked, r.advise(ctx, ranked), "", nil
 }
 
-// discover asks every source at once. A source that fails is logged and skipped; the search
-// fails only when all of them do.
+// discover asks the maps and the search engine at once, sorts the search results and mines the directories they found.
 func (r *run) discover(ctx context.Context) ([]*candidate, error) {
 	s := r.s
-	mapQueries := []string{s.Category + " оптом", s.Category + " поставщик"}
-	webQueries := []string{
-		s.Category + " оптом от производителя " + s.Region,
-		s.Category + " оптом поставщик " + s.Region + " прайс",
-	}
+	p := r.makePlan(ctx)
 
 	var (
-		mu     sync.Mutex
-		groups = make([][]*candidate, 3)
-		failed []error
+		mu          sync.Mutex
+		groups      = make([][]*candidate, 4)
+		directories []*candidate
+		failed      []error
 	)
 	report := func(source string, found int, cost float64, err error) {
 		r.journal.add(ctx, EventSource, sourceEvent{Source: source, Found: found, Failed: err != nil, CostUSD: cost})
@@ -213,10 +209,10 @@ func (r *run) discover(ctx context.Context) ([]*candidate, error) {
 		failed = append(failed, fmt.Errorf("%s: %w", source, err))
 	}
 	maps := func(source string, kind supplier.SourceKind, group int, search func(context.Context, apify.Search) ([]apify.Place, float64, error), items int) {
-		places, cost, err := search(ctx, apify.Search{Queries: mapQueries, City: s.Region, MaxItems: items})
+		places, cost, err := search(ctx, apify.Search{Queries: p.MapQueries, City: s.Region, MaxItems: items, PerQuery: max(1, items/len(p.MapQueries))})
 		r.spent.maps(cost)
-		for _, p := range places {
-			groups[group] = append(groups[group], fromPlace(p, kind))
+		for _, pl := range places {
+			groups[group] = append(groups[group], fromPlace(pl, kind))
 		}
 		report(source, len(places), cost, err)
 	}
@@ -224,36 +220,19 @@ func (r *run) discover(ctx context.Context) ([]*candidate, error) {
 	wg.Go(func() { maps(Source2GIS, supplier.Maps2GIS, 0, r.Maps.Search2GIS, maps2GISItems) })
 	wg.Go(func() { maps(SourceYandex, supplier.YandexMaps, 1, r.Maps.SearchYandex, mapsYandexItems) })
 	wg.Go(func() {
-		var (
-			web     []*candidate
-			errs    []error
-			credits float64
-		)
-		for _, q := range webQueries {
-			results, c, err := r.Web.Search(ctx, tavily.Search{Query: q, MaxResults: webResults, ExcludeDomains: notSuppliers})
-			credits += c
-			if err != nil {
-				errs = append(errs, err)
-				continue
-			}
-			for _, res := range results {
-				web = append(web, fromPage(res))
-			}
+		results, cost, err := r.searchWeb(ctx, p.WebQueries)
+		report(SourceWeb, len(results), cost, err)
+		if err != nil {
+			return
 		}
-		cost := credits * tavily.CreditUSD
-		r.spent.web(cost)
-		var err error
-		if len(errs) == len(webQueries) {
-			err = errors.Join(errs...)
-		}
-		groups[2] = web
-		report(SourceWeb, len(web), cost, err)
+		groups[2], directories = r.triage(ctx, results)
 	})
 	wg.Wait()
-
-	if len(failed) == len(groups) {
+	if len(failed) == 3 {
 		return nil, errors.Join(failed...)
 	}
+
+	groups[3] = r.mineDirectories(ctx, directories)
 	found := 0
 	for _, g := range groups {
 		found += len(g)
@@ -264,69 +243,174 @@ func (r *run) discover(ctx context.Context) ([]*candidate, error) {
 	return kept, nil
 }
 
-// readSites reads the home and contacts pages of every candidate with a site. Tavily fetches
-// them, so the service itself never requests an address that came from a source. Pages that
-// cannot be read are skipped.
-func (r *run) readSites(ctx context.Context, candidates []*candidate) {
-	owner := map[string]*candidate{}
-	var urls []string
-	for _, c := range candidates {
-		if c.website == "" {
-			continue
-		}
-		for _, u := range []string{c.website, strings.TrimSuffix(c.website, "/") + "/contacts"} {
-			if _, have := c.pages[u]; have || len(urls) == maxExtractURLs {
-				continue
-			}
-			owner[u] = c
-			urls = append(urls, u)
-		}
-	}
+// searchWeb runs every query on the search engine and returns the results, one per site.
+func (r *run) searchWeb(ctx context.Context, queries []string) ([]yandex.Result, float64, error) {
 	var (
 		mu      sync.Mutex
-		read    int
-		credits float64
+		results = make([][]yandex.Result, len(queries))
+		errs    []error
+		paid    int
 	)
-	g, gctx := errgroup.WithContext(ctx)
-	for chunk := range chunks(urls, tavily.MaxExtractURLs) {
-		g.Go(func() error {
-			pages, c, err := r.Web.Extract(gctx, chunk)
+	region := yandex.RegionOf(r.s.Region)
+	var wg sync.WaitGroup
+	for i, q := range queries {
+		wg.Go(func() {
+			res, err := r.Search.Search(ctx, yandex.Query{Text: q, Region: region, PerPage: webResults})
 			mu.Lock()
 			defer mu.Unlock()
-			credits += c
 			if err != nil {
-				r.log.Warn("reading sites", "err", err, "pages", len(chunk))
+				errs = append(errs, err)
+				return
+			}
+			paid++
+			results[i] = res
+		})
+	}
+	wg.Wait()
+	cost := float64(paid) * yandex.RequestRUB / r.RubPerUSD
+	r.spent.web(cost)
+	if len(errs) == len(queries) {
+		return nil, cost, errors.Join(errs...)
+	}
+	seen := map[string]bool{}
+	var out []yandex.Result
+	for _, rs := range results {
+		for _, res := range rs {
+			d := strings.TrimPrefix(strings.ToLower(res.Domain), "www.")
+			if d == "" || seen[d] || isJunk(d) {
+				continue
+			}
+			seen[d] = true
+			out = append(out, res)
+		}
+	}
+	return out, cost, nil
+}
+
+// triage has the model sort the search results by their snippets into suppliers and directories, dropping the rest unread.
+func (r *run) triage(ctx context.Context, results []yandex.Result) (suppliers, directories []*candidate) {
+	kinds := make([]string, len(results))
+	var cost float64
+	for start := 0; start < len(results); start += triageBatch {
+		batch := results[start:min(start+triageBatch, len(results))]
+		var a triageAnswer
+		usage, err := r.Model.JSON(ctx, triageRequest(r.s.Category, r.s.Region, batch), &a)
+		r.spent.model(usage)
+		cost += usage.Cost
+		if err != nil {
+			// Unsorted results are read as suppliers: the analysis drops what is not one, at the price of a few more answers.
+			r.log.Warn("sorting search results", "err", err)
+			for i := range batch {
+				kinds[start+i] = resultSupplier
+			}
+			continue
+		}
+		copy(kinds[start:], a.kinds(len(batch)))
+	}
+	ev := triageEvent{Results: len(results), CostUSD: cost}
+	for i, k := range kinds {
+		if matches(strings.TrimPrefix(strings.ToLower(results[i].Domain), "www."), directorySites) {
+			k = resultDirectory
+		}
+		switch {
+		case k == resultSupplier && fromSERP(results[i]) != nil:
+			suppliers = append(suppliers, fromSERP(results[i]))
+			ev.Suppliers++
+		case k == resultDirectory && len(directories) < maxDirectories && fromDirectoryResult(results[i]) != nil:
+			directories = append(directories, fromDirectoryResult(results[i]))
+			ev.Directories++
+		default:
+			ev.Dropped++
+		}
+	}
+	r.journal.add(ctx, EventTriage, ev)
+	return suppliers, directories
+}
+
+// mineDirectories reads the directory pages and turns the companies they list into candidates.
+func (r *run) mineDirectories(ctx context.Context, directories []*candidate) []*candidate {
+	var (
+		mu  sync.Mutex
+		out []*candidate
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	for _, d := range directories {
+		g.Go(func() error {
+			page, err := r.Pages.Text(gctx, d.found)
+			if err != nil {
+				r.log.Info("reading a directory", "url", d.found, "err", err)
+				r.journal.add(gctx, EventDirectory, directoryEvent{Name: d.name, URL: d.found})
 				return nil
 			}
-			for _, p := range pages {
-				if c := owner[p.URL]; c != nil && strings.TrimSpace(p.RawContent) != "" {
-					c.pages[p.URL] = p.RawContent
-					read++
-				}
+			d.pages[d.found] = page.Text
+			var a directoryAnswer
+			usage, err := r.Model.JSON(gctx, directoryRequest(d, r.s.Category, r.s.Region), &a)
+			r.spent.model(usage)
+			var listed []*candidate
+			if err != nil {
+				r.log.Warn("reading a directory", "url", d.found, "err", err)
+			} else {
+				listed = fromListing(d, a.Companies)
 			}
+			r.journal.add(gctx, EventDirectory, directoryEvent{Name: d.name, URL: d.found, Companies: len(listed), CostUSD: usage.Cost})
+			mu.Lock()
+			defer mu.Unlock()
+			out = append(out, listed...)
 			return nil
 		})
 	}
 	_ = g.Wait()
-	cost := credits * tavily.CreditUSD
-	r.spent.web(cost)
-	r.journal.add(ctx, EventSites, sitesEvent{Requested: len(urls), Read: read, CostUSD: cost})
+	return out
 }
 
-func chunks(s []string, size int) func(func([]string) bool) {
-	return func(yield func([]string) bool) {
-		for len(s) > 0 {
-			n := min(size, len(s))
-			if !yield(s[:n]) {
-				return
+// readSites reads the page the search found, the home page and the contacts page of every candidate with a site.
+func (r *run) readSites(ctx context.Context, candidates []*candidate) {
+	type job struct {
+		c   *candidate
+		url string
+	}
+	var jobs []job
+	for _, c := range candidates {
+		if c.website == "" {
+			continue
+		}
+		urls := []string{c.found, c.website, strings.TrimSuffix(c.website, "/") + "/contacts"}
+		n := 0
+		for _, u := range urls {
+			if u == "" || n == pagesPerCandidate || slices.ContainsFunc(jobs, func(j job) bool { return j.url == u }) {
+				continue
 			}
-			s = s[n:]
+			if _, have := c.pages[u]; have {
+				continue
+			}
+			jobs = append(jobs, job{c, u})
+			n++
 		}
 	}
+	var (
+		mu   sync.Mutex
+		read int
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(fetchParallel)
+	for _, j := range jobs {
+		g.Go(func() error {
+			page, err := r.Pages.Text(gctx, j.url)
+			if err != nil || strings.TrimSpace(page.Text) == "" {
+				return nil
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			j.c.pages[j.url] = page.Text
+			read++
+			return nil
+		})
+	}
+	_ = g.Wait()
+	r.journal.add(ctx, EventSites, sitesEvent{Requested: len(jobs), Read: read})
 }
 
-// analyze has the model read every candidate. A candidate whose answer fails is dropped; the
-// search fails only when every answer does, which means the model itself is unavailable.
+// analyze has the model read every candidate; the search fails only when every answer does.
 func (r *run) analyze(ctx context.Context, candidates []*candidate) ([]supplier.Card, error) {
 	if len(candidates) == 0 {
 		return nil, nil
@@ -357,6 +441,9 @@ func (r *run) analyze(ctx context.Context, candidates []*candidate) ([]supplier.
 				if card, ok := card(c, e); ok {
 					kept = &card
 					ev.Verdict = VerdictKept
+					if card.CategoryFit == supplier.Likely {
+						ev.Verdict = VerdictLikely
+					}
 				} else {
 					ev.Verdict, ev.Reason = VerdictDropped, clean(e.Reason, maxShort)
 				}
@@ -402,8 +489,7 @@ func sourceKinds(c *candidate) []string {
 	return out
 }
 
-// checkCompanies finds the companies with an INN in the register. A company the register cannot
-// be asked about keeps no entry, which credits nothing.
+// checkCompanies finds the companies with an INN in the register; one it cannot be asked about keeps no entry.
 func (r *run) checkCompanies(ctx context.Context, cards []supplier.Card) {
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(registerParallel)
@@ -432,8 +518,7 @@ func (r *run) checkCompanies(ctx context.Context, cards []supplier.Card) {
 	_ = g.Wait()
 }
 
-// advise asks the model whom to contact first. Without an advice the ranking still stands, so
-// a failure here is logged, not fatal.
+// advise asks the model whom to contact first; without it the ranking still stands.
 func (r *run) advise(ctx context.Context, ranked []supplier.Ranked) *supplier.Advice {
 	if len(ranked) == 0 {
 		return nil

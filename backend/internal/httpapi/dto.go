@@ -72,6 +72,7 @@ type supplierJSON struct {
 	Name         string            `json:"name"`
 	Summary      string            `json:"summary"`
 	Kind         string            `json:"kind"`
+	CategoryFit  string            `json:"category_fit"`
 	Products     []string          `json:"products"`
 	Website      string            `json:"website"`
 	Phones       []string          `json:"phones"`
@@ -100,7 +101,7 @@ func orEmpty[T any](s []T) []T {
 func toSupplier(s storage.Supplier) supplierJSON {
 	out := supplierJSON{
 		ID: s.ID, Position: s.Position, Score: s.Score, Reasons: orEmpty(s.Reasons),
-		Name: s.Name, Summary: s.Summary, Kind: string(s.Kind), Products: orEmpty(s.Products),
+		Name: s.Name, Summary: s.Summary, Kind: string(s.Kind), CategoryFit: string(s.CategoryFit), Products: orEmpty(s.Products),
 		Website: s.Website, Phones: orEmpty(s.Phones), Emails: orEmpty(s.Emails), Address: s.Address, INN: s.INN,
 		Regions: orEmpty(s.Regions), ServesRegion: string(s.ServesRegion), MinOrder: s.MinOrder, Price: s.Price,
 		Certificates: orEmpty(s.Certificates), Delivery: s.Delivery, Rating: s.Rating,

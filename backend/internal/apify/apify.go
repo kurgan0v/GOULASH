@@ -60,6 +60,8 @@ type Search struct {
 	Queries  []string
 	City     string
 	MaxItems int
+	// PerQuery caps each query, so the first one cannot take all of MaxItems.
+	PerQuery int
 }
 
 // Place is an organisation found on a map.
@@ -92,16 +94,20 @@ type Advertiser struct {
 
 // Search2GIS finds organisations on 2GIS and estimates what the run cost.
 func (c *Client) Search2GIS(ctx context.Context, s Search) ([]Place, float64, error) {
-	return c.run(ctx, actor2GIS, tariff2GIS, s.MaxItems, map[string]any{
-		"searchQueries": s.Queries, "city": s.City, "maxItems": s.MaxItems, "locale": "ru_RU",
-	})
+	in := map[string]any{"searchQueries": s.Queries, "city": s.City, "maxItems": s.MaxItems, "locale": "ru_RU"}
+	if s.PerQuery > 0 {
+		in["maxItemsPerQuery"] = s.PerQuery
+	}
+	return c.run(ctx, actor2GIS, tariff2GIS, s.MaxItems, in)
 }
 
 // SearchYandex finds organisations on Yandex Maps and estimates what the run cost.
 func (c *Client) SearchYandex(ctx context.Context, s Search) ([]Place, float64, error) {
-	return c.run(ctx, actorYandex, tariffYandex, s.MaxItems, map[string]any{
-		"searchQueries": s.Queries, "city": s.City, "maxItems": s.MaxItems, "language": "ru_RU",
-	})
+	in := map[string]any{"searchQueries": s.Queries, "city": s.City, "maxItems": s.MaxItems, "language": "ru_RU"}
+	if s.PerQuery > 0 {
+		in["maxItemsPerSearch"] = s.PerQuery
+	}
+	return c.run(ctx, actorYandex, tariffYandex, s.MaxItems, in)
 }
 
 func (c *Client) run(ctx context.Context, actor string, t tariff, maxItems int, input any) ([]Place, float64, error) {

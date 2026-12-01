@@ -16,7 +16,8 @@ func complete() map[string]string {
 	return map[string]string{
 		EnvDatabaseURL:   "postgres://u:db-password@localhost/goulash",
 		EnvOpenRouterKey: "sk-or-key",
-		EnvTavilyKey:     "tvly-key",
+		EnvYandexKey:     "yandex-key",
+		EnvYandexFolder:  "b1gfolder",
 		EnvApifyToken:    "apify-key",
 		EnvDaDataKey:     "dadata-key",
 	}
@@ -31,7 +32,7 @@ func TestLoadAppliesDefaults(t *testing.T) {
 		cfg.DailySearchBudget != DefaultDailySearchBudget || cfg.ParallelSearches != DefaultParallelSearches {
 		t.Errorf("config %+v", cfg)
 	}
-	if cfg.TavilyKey.Reveal() != "tvly-key" {
+	if cfg.YandexKey.Reveal() != "yandex-key" || cfg.YandexFolder != "b1gfolder" || cfg.RubPerUSD != DefaultRubPerUSD {
 		t.Error("a key was not read")
 	}
 }

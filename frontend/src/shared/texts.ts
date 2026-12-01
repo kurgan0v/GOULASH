@@ -15,7 +15,7 @@ export const texts = {
 
   home: {
     title: 'Найдём поставщиков продуктов и упаковки за пару минут',
-    lead: 'Укажите, что вы закупаете и где. Сервис соберёт поставщиков из 2ГИС, Яндекс Карт и сайтов компаний, прочитает их условия, проверит компании в государственном реестре и подскажет, кому написать первым.',
+    lead: 'Укажите, что вы закупаете и где. Сервис соберёт поставщиков из 2ГИС, Яндекс Карт, поиска Яндекса и отраслевых каталогов, прочитает их условия, проверит компании в государственном реестре и подскажет, кому написать первым.',
     examples: 'Например:',
     historyTitle: 'Ваши недавние поиски',
     howTitle: 'Как это работает',
@@ -105,7 +105,15 @@ export const texts = {
   feed: {
     title: 'Ход поиска',
     show: (n: number) => `Ход поиска: ${n} ${plural(n, 'шаг', 'шага', 'шагов')}`,
-    sources: { '2gis': '2ГИС', yandex_maps: 'Яндекс Карты', web: 'Веб-поиск' },
+    sources: { '2gis': '2ГИС', yandex_maps: 'Яндекс Карты', web: 'Поиск Яндекса' },
+    plan: (maps: string[], web: string[]) =>
+      `Запросы: на картах — ${maps.join(', ')}; в поиске — ${web.join(', ')}`,
+    triage: (results: number, suppliers: number, directories: number) =>
+      `Разобрали выдачу: ${results} ${plural(results, 'сайт', 'сайта', 'сайтов')}, из них поставщиков ${suppliers}, каталогов ${directories}`,
+    directory: (name: string, companies: number) =>
+      companies > 0
+        ? `${name}: в списке ${companies} ${plural(companies, 'поставщик', 'поставщика', 'поставщиков')}`
+        : `${name}: подходящих поставщиков нет`,
     source: (name: string, found: number) => `${name}: найдено ${found}`,
     sourceFailed: (name: string) => `${name}: источник не ответил`,
     merged: (found: number, companies: number, kept: number) =>
@@ -113,6 +121,7 @@ export const texts = {
       (kept < companies ? `, разбираем первые ${kept}` : ''),
     sites: (read: number, requested: number) => `Прочитано страниц сайтов: ${read} из ${requested}`,
     kept: (name: string) => `${name} — подходит`,
+    likely: (name: string) => `${name} — вероятно подходит, ассортимент уточнить`,
     dropped: (name: string, reason: string) =>
       `${name} — не подходит${reason ? `: ${reason}` : ''}`,
     failed: (name: string) => `${name} — не удалось разобрать`,
@@ -125,7 +134,7 @@ export const texts = {
     label: 'Стоимость поиска',
     model: 'Языковая модель',
     maps: '2ГИС и Яндекс Карты',
-    web: 'Веб-поиск и чтение сайтов',
+    web: 'Поиск Яндекса',
     exact: 'точно',
     estimate: 'оценка по тарифу',
   },
@@ -145,6 +154,7 @@ export const texts = {
       withCertificates: 'Есть сертификаты',
       withPrice: 'Указаны цены',
       manufacturers: 'Только производители',
+      exact: 'Товар назван у поставщика',
     },
     compare: (n: number) => `Сравнить (${n})`,
     compareTitle: 'Сравнение поставщиков',
@@ -177,6 +187,8 @@ export const texts = {
     rating: (value: number, reviews: number, source: string) =>
       `${value.toFixed(1)} · ${reviews} ${plural(reviews, 'отзыв', 'отзыва', 'отзывов')} в ${source}`,
     registered: (year: number) => `в реестре с ${year} года`,
+    likely: 'Ассортимент уточнить',
+    likelyHint: 'Поставщик работает с этой группой товаров, но сам товар в источниках не назван',
     servesRegion: {
       yes: 'Работает в вашем регионе',
       no: 'Не работает в вашем регионе',
@@ -210,9 +222,17 @@ export const texts = {
     bankrupt: 'Банкротство',
     reorganizing: 'Реорганизация',
   },
-  sourceKinds: { web: 'Сайт', '2gis': '2ГИС', yandex_maps: 'Яндекс Карты', register: 'Реестр' },
+  sourceKinds: {
+    web: 'Сайт',
+    '2gis': '2ГИС',
+    yandex_maps: 'Яндекс Карты',
+    register: 'Реестр',
+    directory: 'Каталог',
+  },
   ratingSources: { '2gis': '2ГИС', yandex_maps: 'Яндекс Картах' },
   reasons: {
+    category_confirmed: 'товар назван у поставщика',
+    category_unconfirmed: 'товар не назван, только похожая группа',
     serves_region: 'работает в вашем регионе',
     wrong_region: 'не работает в вашем регионе',
     company_inactive: 'компания не действует по данным реестра',

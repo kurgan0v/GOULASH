@@ -24,6 +24,8 @@ func TestScoreRules(t *testing.T) {
 		code   string
 		points int
 	}{
+		{"category named", Card{CategoryFit: Exact, Phones: contacts.Phones}, "category_confirmed", pointsConfirmed},
+		{"category likely", Card{CategoryFit: Likely, Phones: contacts.Phones}, "category_unconfirmed", pointsUnconfirmed},
 		{"serves region", Card{ServesRegion: Yes, Phones: contacts.Phones}, "serves_region", pointsServesRegion},
 		{"wrong region", Card{ServesRegion: No, Phones: contacts.Phones}, "wrong_region", pointsWrongRegion},
 		{"phone", contacts, "has_phone", pointsPhone},
@@ -69,7 +71,7 @@ func TestScoreCreditsNothingTheSourcesDidNotShow(t *testing.T) {
 
 func TestScoreIsCappedAt100(t *testing.T) {
 	full := Card{
-		Kind: Manufacturer, ServesRegion: Yes, Website: "https://a.ru",
+		Kind: Manufacturer, CategoryFit: Exact, ServesRegion: Yes, Website: "https://a.ru",
 		Phones: []string{"+74951234567"}, Emails: []string{"a@a.ru"},
 		Certificates: []string{"ХАССП"}, MinOrder: "1 т", Price: "100 ₽", Delivery: "есть",
 		Company: &Company{Status: Active, RegisteredAt: now.AddDate(-10, 0, 0)}, Rating: &Rating{Value: 5, Reviews: 100},
@@ -86,6 +88,17 @@ func TestRankPutsAnInactiveCompanyBelowAnUnknownOne(t *testing.T) {
 		{Name: "Новая", ServesRegion: Yes, Phones: phones},
 	}, now)
 	if ranked[0].Name != "Новая" {
+		t.Errorf("order %s, %s", ranked[0].Name, ranked[1].Name)
+	}
+}
+
+func TestAConfirmedSupplierRanksAboveALikelyOne(t *testing.T) {
+	phones := []string{"+74951234567"}
+	ranked := Rank([]Card{
+		{Name: "Молочный опт", CategoryFit: Likely, ServesRegion: Yes, Phones: phones},
+		{Name: "Сыроварня", CategoryFit: Exact, ServesRegion: Yes, Phones: phones},
+	}, now)
+	if ranked[0].Name != "Сыроварня" {
 		t.Errorf("order %s, %s", ranked[0].Name, ranked[1].Name)
 	}
 }

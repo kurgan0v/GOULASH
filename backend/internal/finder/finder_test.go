@@ -6,16 +6,20 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"goulash/internal/apify"
+	"goulash/internal/fetch"
 	"goulash/internal/llm"
 	"goulash/internal/storage"
 	"goulash/internal/supplier"
-	"goulash/internal/tavily"
+	"goulash/internal/yandex"
 )
 
 var errDown = errors.New("service down")
@@ -35,38 +39,66 @@ func (m fakeMaps) SearchYandex(context.Context, apify.Search) ([]apify.Place, fl
 }
 
 type fakeWeb struct {
-	results []tavily.Result
+	results []yandex.Result
 	pages   map[string]string
 	err     error
 }
 
-func (w fakeWeb) Search(context.Context, tavily.Search) ([]tavily.Result, float64, error) {
-	return w.results, 2, w.err
+func (w fakeWeb) Search(context.Context, yandex.Query) ([]yandex.Result, error) {
+	return w.results, w.err
 }
-func (w fakeWeb) Extract(_ context.Context, urls []string) ([]tavily.Page, float64, error) {
-	var out []tavily.Page
-	for _, u := range urls {
-		if t, ok := w.pages[u]; ok {
-			out = append(out, tavily.Page{URL: u, RawContent: t})
-		}
+
+func (w fakeWeb) Text(_ context.Context, url string) (fetch.Page, error) {
+	if t, ok := w.pages[url]; ok {
+		return fetch.Page{URL: url, Text: t}, nil
 	}
-	return out, 1, nil
+	return fetch.Page{}, errors.New("not found")
 }
 
 // fakeModel answers about a candidate by the first line of the material that names it.
 type fakeModel struct {
 	answers map[string]extraction
 	advice  supplier.Advice
+	plan    *plan
+	listing []listed
 	err     error
 }
+
+// triageLine is a search result as the triage request lists it.
+var triageLine = regexp.MustCompile(`(?m)^(\d+)\. (\S+) \|`)
 
 func (m fakeModel) JSON(_ context.Context, r llm.Request, out any) (llm.Usage, error) {
 	if m.err != nil {
 		return llm.Usage{}, m.err
 	}
 	var v any = m.advice
+	if r.Name == "plan" {
+		v = plan{}
+		if m.plan != nil {
+			v = *m.plan
+		}
+	}
+	if r.Name == "triage" {
+		var a triageAnswer
+		for _, m := range triageLine.FindAllStringSubmatch(r.User, -1) {
+			n, _ := strconv.Atoi(m[1])
+			kind := resultSupplier
+			switch {
+			case strings.Contains(m[2], "auchan"):
+				kind = resultRetail
+			}
+			a.Items = append(a.Items, struct {
+				N    int    `json:"n"`
+				Type string `json:"type"`
+			}{n, kind})
+		}
+		v = a
+	}
+	if r.Name == "directory" {
+		v = directoryAnswer{Companies: m.listing}
+	}
 	if r.Name == "supplier" {
-		v = extraction{Relevant: false, Reason: "розничный магазин"}
+		v = extraction{Fit: "no", Reason: "розничный магазин"}
 		for name, e := range m.answers {
 			if strings.Contains(r.User, "- название: "+name+"\n") {
 				v = e
@@ -144,10 +176,10 @@ const (
 
 var search = storage.Search{ID: "s1", Category: "сыр", Region: "Казань"}
 
-func newFinder(maps Maps, web Web, model Model) (*Finder, *fakeStore) {
+func newFinder(maps Maps, web fakeWeb, model Model) (*Finder, *fakeStore) {
 	store := &fakeStore{}
 	return &Finder{
-		Maps: maps, Web: web, Model: model, Store: store,
+		Maps: maps, Search: web, Pages: web, Model: model, Store: store, RubPerUSD: 80,
 		Register: fakeRegister{goodINN: {Name: "ООО Сыроварня", Status: supplier.Active, RegisteredAt: time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)}},
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Now:      func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
@@ -162,12 +194,19 @@ func goodSources() (fakeMaps, fakeWeb, fakeModel) {
 		},
 		yandex: []apify.Place{{Name: goodName, Phone: "+7 843 200-00-00", URL: "https://yandex.ru/maps/org/1/"}},
 	}
-	web := fakeWeb{pages: map[string]string{
-		"https://syr-kazan.ru/contacts": "ООО Сыроварня, ИНН " + goodINN + ". Почта opt@syr-kazan.ru. Заказ от 20 кг.",
-	}}
+	web := fakeWeb{
+		results: []yandex.Result{
+			{URL: "https://www.auchan.ru/syr", Domain: "www.auchan.ru", Title: "Сыр в Ашане"},
+			{URL: "https://kazan.regtorg.ru/syr", Domain: "kazan.regtorg.ru", Title: "Сыр — 93 предложения в Казани"},
+		},
+		pages: map[string]string{
+			"https://syr-kazan.ru/contacts": "ООО Сыроварня, ИНН " + goodINN + ". Почта opt@syr-kazan.ru. Заказ от 20 кг.",
+			"https://kazan.regtorg.ru/syr":  "Поставщики сыра в Казани: Молочный двор (https://moldvor.ru) тел. 8 843 300-00-00",
+		},
+	}
 	model := fakeModel{
 		answers: map[string]extraction{goodName: {
-			Relevant: true, Kind: "manufacturer", ServesRegion: "yes", MinOrder: "от 20 кг",
+			Fit: "exact", Kind: "manufacturer", ServesRegion: "yes", MinOrder: "от 20 кг",
 			Certificates: []string{"ХАССП"}, INN: goodINN, Emails: []string{"opt@syr-kazan.ru", "made-up@syr-kazan.ru"},
 		}},
 		advice: supplier.Advice{Summary: "Начните с сыроварни", Picks: []supplier.Pick{{Position: 1, Why: "производитель"}, {Position: 7, Why: "нет такого"}}},
@@ -185,6 +224,9 @@ func TestRunFindsChecksAndRanksSuppliers(t *testing.T) {
 	}
 	if len(store.ranked) != 1 {
 		t.Fatalf("%d suppliers, want only the relevant one", len(store.ranked))
+	}
+	if want := 2 * yandex.RequestRUB / 80; math.Abs(store.costs.WebUSD-want) > 1e-9 {
+		t.Errorf("web cost %v, want the two queries of the fallback plan", store.costs.WebUSD)
 	}
 	got := store.ranked[0]
 	if got.Name != goodName || got.MinOrder != "от 20 кг" || got.Company == nil || got.Company.Status != supplier.Active {
@@ -241,7 +283,7 @@ func TestRunJournalsEveryStepAndEveryVerdict(t *testing.T) {
 
 func TestRunSurvivesOneSourceDown(t *testing.T) {
 	_, web, model := goodSources()
-	web.results = []tavily.Result{{URL: "https://syr-kazan.ru/opt", Title: goodName, RawContent: "Сыр оптом. +7 843 200-00-00"}}
+	web.results = []yandex.Result{{URL: "https://syr-kazan.ru/opt", Domain: "syr-kazan.ru", Title: goodName, Snippet: "Сыр оптом"}}
 	f, store := newFinder(fakeMaps{err: errDown}, web, model)
 	f.Run(t.Context(), search)
 	if store.failed != "" || len(store.ranked) != 1 {
@@ -280,5 +322,60 @@ func TestRunnerStopsSearchesWhenItsContextEnds(t *testing.T) {
 	r.Wait()
 	if store.failed != ErrorInterrupted {
 		t.Errorf("failed %q, want %q", store.failed, ErrorInterrupted)
+	}
+}
+
+func TestRunMinesDirectoriesAndDropsRetailUnread(t *testing.T) {
+	maps, web, model := goodSources()
+	const dairy = "Молочный двор"
+	model.listing = []listed{
+		{Name: dairy, Website: "https://moldvor.ru", Phone: "8 843 300-00-00"},
+		{Name: "Выдуманная", Website: "https://made-up.ru", Phone: "8 843 999-99-99"},
+	}
+	model.answers[dairy] = extraction{Fit: "likely", Kind: "wholesaler", ServesRegion: "yes"}
+	f, store := newFinder(maps, web, model)
+	f.Run(t.Context(), search)
+
+	tr := store.of(EventTriage)
+	if len(tr) != 1 || tr[0].(triageEvent).Directories != 1 || tr[0].(triageEvent).Dropped != 1 {
+		t.Errorf("triage %v", tr)
+	}
+	var found *supplier.Ranked
+	for i := range store.ranked {
+		if store.ranked[i].Name == dairy {
+			found = &store.ranked[i]
+		}
+	}
+	if found == nil {
+		t.Fatalf("the listed company is not among %d suppliers", len(store.ranked))
+	}
+	if found.Website != "https://moldvor.ru" || len(found.Phones) != 1 || found.Sources[0].Kind != supplier.Directory {
+		t.Errorf("listed card %+v", found.Card)
+	}
+	for _, e := range store.of(EventCandidate) {
+		if c := e.(candidateEvent); c.Name == "Выдуманная" && c.Website != "" {
+			t.Errorf("a site not written in the directory was kept: %+v", c)
+		}
+		if c := e.(candidateEvent); strings.Contains(c.Name, "Ашан") {
+			t.Error("a retail result was read")
+		}
+	}
+}
+
+func TestTriageAnswerFailsClosed(t *testing.T) {
+	var a triageAnswer
+	_ = json.Unmarshal([]byte(`{"items":[{"n":1,"type":"supplier"},{"n":9,"type":"supplier"},{"n":2,"type":"hacked"}]}`), &a)
+	if got := a.kinds(3); strings.Join(got, ",") != "supplier,other,other" {
+		t.Errorf("kinds %v", got)
+	}
+}
+
+func TestKnownDirectoriesAreMinedWhateverTheModelSays(t *testing.T) {
+	maps, web, model := goodSources()
+	model.listing = []listed{{Name: "Молочный двор", Website: "https://moldvor.ru", Phone: "8 843 300-00-00"}}
+	f, store := newFinder(maps, web, model)
+	f.Run(t.Context(), search)
+	if d := store.of(EventDirectory); len(d) != 1 || d[0].(directoryEvent).Companies != 1 {
+		t.Errorf("directory events %v", d)
 	}
 }

@@ -5,7 +5,7 @@ import (
 
 	"goulash/internal/apify"
 	"goulash/internal/supplier"
-	"goulash/internal/tavily"
+	"goulash/internal/yandex"
 )
 
 const (
@@ -19,13 +19,13 @@ func TestCollectMergesOneCompanyFromEverySource(t *testing.T) {
 		Name: "Сыроварня Казань", Phones: []string{phoneText}, Websites: []string{"https://vk.com/syr", site},
 		Rating: 4.7, Reviews: 30, URL: "https://2gis.ru/kazan/firm/1",
 	}, supplier.Maps2GIS)
-	yandex := fromPlace(apify.Place{
+	ymaps := fromPlace(apify.Place{
 		Name: "Сыроварня", Phone: phone, URL: "https://yandex.ru/maps/org/1/",
 		Advertiser: &apify.Advertiser{TaxNumber: "7707083893"},
 	}, supplier.YandexMaps)
-	web := fromPage(tavily.Result{URL: site + "/opt", Title: "Сыр оптом от производителя!", RawContent: "Цены от 450 ₽/кг"})
+	web := fromSERP(yandex.Result{URL: site + "/opt", Domain: "www.syr-kazan.ru", Title: "Сыр оптом от производителя!", Snippet: "Цены от 450 ₽/кг"})
 
-	got := collect([]*candidate{gis}, []*candidate{yandex}, []*candidate{web})
+	got := collect([]*candidate{gis}, []*candidate{ymaps}, []*candidate{web})
 	if len(got) != 1 {
 		t.Fatalf("%d companies, want one", len(got))
 	}
@@ -36,15 +36,15 @@ func TestCollectMergesOneCompanyFromEverySource(t *testing.T) {
 	if len(c.phones) != 1 || c.phones[0] != phone || c.inn != "7707083893" || len(c.sources) != 3 {
 		t.Errorf("phones %v, inn %q, sources %v", c.phones, c.inn, c.sources)
 	}
-	if c.pages["https://www.syr-kazan.ru/opt"] == "" {
-		t.Error("the page text was lost")
+	if c.found != "https://www.syr-kazan.ru/opt" || c.snippet != "Цены от 450 ₽/кг" {
+		t.Errorf("the search result was lost: found %q, snippet %q", c.found, c.snippet)
 	}
 }
 
 func TestCollectSkipsDirectoriesAndNamelessEntries(t *testing.T) {
 	got := collect(
-		[]*candidate{fromPage(tavily.Result{URL: "https://www.avito.ru/kazan/syr", Title: "Сыр на Авито"})},
-		[]*candidate{fromPage(tavily.Result{URL: "https://kazan.pulscen.ru/price/syr", Title: "Сыр оптом"})},
+		[]*candidate{fromSERP(yandex.Result{URL: "https://www.avito.ru/kazan/syr", Title: "Сыр на Авито"})},
+		[]*candidate{fromSERP(yandex.Result{URL: "https://kazan.pulscen.ru/price/syr", Title: "Сыр оптом"})},
 		[]*candidate{fromPlace(apify.Place{Name: "Без контактов"}, supplier.Maps2GIS)},
 		[]*candidate{fromPlace(apify.Place{Phone: phone}, supplier.Maps2GIS)},
 	)
@@ -57,5 +57,28 @@ func TestFromPlaceRejectsAnInvalidAdvertiserINN(t *testing.T) {
 	c := fromPlace(apify.Place{Name: "x", Phone: phone, Advertiser: &apify.Advertiser{TaxNumber: "1234567890"}}, supplier.YandexMaps)
 	if c.inn != "" {
 		t.Errorf("inn %q", c.inn)
+	}
+}
+
+func TestAPageTitleGivesWayToTheCompanyName(t *testing.T) {
+	web := fromSERP(yandex.Result{URL: "https://gurman-llc.ru/mozzarella", Domain: "gurman-llc.ru", Title: "Сыр Моцарелла оптом для пиццерий..."})
+	if got := web.nameFor("ТД «Гурман»"); got != "ТД «Гурман»" {
+		t.Errorf("name %q, want the company name the model read", got)
+	}
+	gis := fromPlace(apify.Place{Name: "Сыроварня Казань", Phone: phone}, supplier.Maps2GIS)
+	if got := gis.nameFor("ООО «Ромашка»"); got != "Сыроварня Казань" {
+		t.Errorf("name %q, want the name of the map", got)
+	}
+}
+
+func TestCollectTakesTheSourcesInTurns(t *testing.T) {
+	place := func(name, ph string) *candidate {
+		return fromPlace(apify.Place{Name: name, Phone: ph, URL: "https://2gis.ru/firm/" + name}, supplier.Maps2GIS)
+	}
+	maps := []*candidate{place("A1", "+74951000001"), place("A2", "+74951000002"), place("A3", "+74951000003")}
+	web := []*candidate{fromSERP(yandex.Result{URL: "https://b1.ru", Domain: "b1.ru", Title: "B1"})}
+	got := collect(maps, web)
+	if len(got) != 4 || got[1].name != "B1" {
+		t.Errorf("order %v, want the web result second", []string{got[0].name, got[1].name, got[2].name, got[3].name})
 	}
 }

@@ -6,6 +6,7 @@ export interface Filters {
   withCertificates: boolean;
   withPrice: boolean;
   manufacturers: boolean;
+  exact: boolean;
 }
 
 export const noFilters: Filters = {
@@ -14,6 +15,7 @@ export const noFilters: Filters = {
   withCertificates: false,
   withPrice: false,
   manufacturers: false,
+  exact: false,
 };
 
 export type Sort = 'score' | 'completeness' | 'name';
@@ -41,7 +43,8 @@ export function filterAndSort(list: readonly Supplier[], f: Filters, sort: Sort)
       (!f.withPhone || s.phones.length > 0) &&
       (!f.withCertificates || s.certificates.length > 0) &&
       (!f.withPrice || s.price !== '') &&
-      (!f.manufacturers || s.kind === 'manufacturer'),
+      (!f.manufacturers || s.kind === 'manufacturer') &&
+      (!f.exact || s.category_fit === 'exact'),
   );
   const byPosition = (a: Supplier, b: Supplier) => a.position - b.position;
   switch (sort) {

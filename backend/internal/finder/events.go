@@ -14,7 +14,10 @@ import (
 // describes their data.
 const (
 	EventStage     = "stage"
+	EventPlan      = "plan"
 	EventSource    = "source"
+	EventTriage    = "triage"
+	EventDirectory = "directory"
 	EventMerged    = "merged"
 	EventSites     = "sites"
 	EventCandidate = "candidate"
@@ -33,6 +36,7 @@ const (
 // The verdicts on a candidate.
 const (
 	VerdictKept    = "kept"
+	VerdictLikely  = "likely"
 	VerdictDropped = "dropped"
 	VerdictFailed  = "failed"
 )
@@ -41,11 +45,32 @@ type stageEvent struct {
 	Stage string `json:"stage"`
 }
 
+type planEvent struct {
+	MapQueries []string `json:"map_queries"`
+	WebQueries []string `json:"web_queries"`
+	CostUSD    float64  `json:"cost_usd"`
+}
+
 type sourceEvent struct {
 	Source  string  `json:"source"`
 	Found   int     `json:"found"`
 	Failed  bool    `json:"failed"`
 	CostUSD float64 `json:"cost_usd"`
+}
+
+type triageEvent struct {
+	Results     int     `json:"results"`
+	Suppliers   int     `json:"suppliers"`
+	Directories int     `json:"directories"`
+	Dropped     int     `json:"dropped"`
+	CostUSD     float64 `json:"cost_usd"`
+}
+
+type directoryEvent struct {
+	Name      string  `json:"name"`
+	URL       string  `json:"url"`
+	Companies int     `json:"companies"`
+	CostUSD   float64 `json:"cost_usd"`
 }
 
 type mergedEvent struct {

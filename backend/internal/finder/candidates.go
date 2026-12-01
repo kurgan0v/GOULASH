@@ -6,29 +6,37 @@ import (
 
 	"goulash/internal/apify"
 	"goulash/internal/supplier"
-	"goulash/internal/tavily"
+	"goulash/internal/yandex"
 )
 
-// notSuppliers are sites that list or discuss many companies rather than being one: a page there
-// is not a supplier's own site. They are kept out of web search and are never taken as a
-// supplier's website.
-var notSuppliers = []string{
-	"avito.ru", "ozon.ru", "wildberries.ru", "market.yandex.ru", "yandex.ru", "ya.ru", "dzen.ru",
-	"2gis.ru", "zoon.ru", "flamp.ru", "spravker.ru", "orgpage.ru", "yell.ru", "rusprofile.ru",
-	"list-org.com", "checko.ru", "hh.ru", "youtube.com", "rutube.ru", "vk.com", "ok.ru", "t.me",
-	"wa.me", "instagram.com", "facebook.com", "wikipedia.org", "pulscen.ru", "tiu.ru", "satom.ru",
-	"regtorg.ru", "optlist.ru", "agroserver.ru", "irecommend.ru", "otzovik.com", "tiktok.com",
-	"whatsapp.com", "telegram.me", "mail.ru", "google.com", "gosuslugi.ru",
+// junkSites list nothing a buyer can use: social networks, video, consumer marketplaces and the search engines themselves.
+var junkSites = []string{
+	"avito.ru", "ozon.ru", "wildberries.ru", "market.yandex.ru", "megamarket.ru", "yandex.ru", "ya.ru", "dzen.ru",
+	"youtube.com", "rutube.ru", "vk.com", "ok.ru", "t.me", "wa.me", "instagram.com", "facebook.com", "tiktok.com",
+	"whatsapp.com", "telegram.me", "wikipedia.org", "mail.ru", "google.com", "gosuslugi.ru", "hh.ru",
+	"irecommend.ru", "otzovik.com", "alibaba.com", "made-in-china.com",
 }
 
-func isNotSupplier(domain string) bool {
-	for _, d := range notSuppliers {
+// directorySites list many companies: they are never a supplier's own site, but their pages can be mined.
+var directorySites = []string{
+	"2gis.ru", "zoon.ru", "flamp.ru", "spravker.ru", "orgpage.ru", "yell.ru", "rusprofile.ru", "list-org.com",
+	"checko.ru", "pulscen.ru", "tiu.ru", "satom.ru", "regtorg.ru", "optlist.ru", "agroserver.ru", "supl.biz",
+	"tradedir.ru", "productcenter.ru", "bizorg.su", "promportal.su", "fis.ru", "vkupiprodai.ru", "meatinfo.ru",
+	"milknet.biz", "agroru.com", "b2b-center.ru",
+}
+
+func matches(domain string, sites []string) bool {
+	for _, d := range sites {
 		if domain == d || strings.HasSuffix(domain, "."+d) {
 			return true
 		}
 	}
 	return false
 }
+
+func isJunk(domain string) bool { return matches(domain, junkSites) }
+
+func isNotSupplier(domain string) bool { return isJunk(domain) || matches(domain, directorySites) }
 
 // candidate is a company that one or more sources found, before the model has read about it.
 type candidate struct {
@@ -45,6 +53,20 @@ type candidate struct {
 	sources []supplier.Source
 	// pages are the texts of the supplier's own pages by URL.
 	pages map[string]string
+	// snippet is what the search engine said about the page it found.
+	snippet string
+	// found is the page the search engine found, read along with the home and contacts pages.
+	found string
+	// titled means the name is a page title, not a company name from a map or a directory.
+	titled bool
+}
+
+// nameFor is the name of the card: the company name the model read when the candidate only has a page title.
+func (c *candidate) nameFor(extracted string) string {
+	if c.titled && strings.TrimSpace(extracted) != "" {
+		return extracted
+	}
+	return cmpOr(c.name, extracted)
 }
 
 func (c *candidate) addPhone(raw string) {
@@ -108,19 +130,27 @@ func fromPlace(p apify.Place, kind supplier.SourceKind) *candidate {
 	return c
 }
 
-// fromPage turns a web page into a candidate, or returns nil for a page that is not a company's
-// own site.
-func fromPage(r tavily.Result) *candidate {
+// fromSERP turns a search result into a candidate, or returns nil for a site that is not a company's own.
+func fromSERP(r yandex.Result) *candidate {
 	u, ok := supplier.NormalizeURL(r.URL)
 	if !ok || isNotSupplier(supplier.Domain(u)) {
 		return nil
 	}
-	c := &candidate{name: strings.TrimSpace(r.Title), pages: map[string]string{}}
+	c := &candidate{name: clean(r.Title, maxShort), snippet: clean(r.Snippet, maxSummary), found: u, titled: true, pages: map[string]string{}}
 	c.website, c.domain = rootOf(u), supplier.Domain(u)
 	c.addSource(supplier.Source{URL: u, Title: c.name, Kind: supplier.WebPage})
-	if text := cmpOr(r.RawContent, r.Content); text != "" {
-		c.pages[u] = text
+	return c
+}
+
+// fromDirectoryResult turns a search result that is a directory page into a candidate whose page will be mined.
+func fromDirectoryResult(r yandex.Result) *candidate {
+	u, ok := supplier.NormalizeURL(r.URL)
+	if !ok || isJunk(supplier.Domain(u)) {
+		return nil
 	}
+	c := &candidate{name: clean(r.Title, maxShort), found: u, pages: map[string]string{}}
+	c.website, c.domain = rootOf(u), supplier.Domain(u)
+	c.addSource(supplier.Source{URL: u, Title: c.name, Kind: supplier.Directory})
 	return c
 }
 
@@ -147,8 +177,8 @@ func sameCompany(a, b *candidate) bool {
 // merge adds what b knows to a. The name of a map listing wins over the title of a web page,
 // which is often a slogan.
 func merge(a, b *candidate) {
-	if a.name == "" || (len(a.sources) > 0 && a.sources[0].Kind == supplier.WebPage && len(b.sources) > 0 && b.sources[0].Kind != supplier.WebPage) {
-		a.name = cmpOr(b.name, a.name)
+	if a.name == "" || (a.titled && !b.titled && b.name != "") {
+		a.name, a.titled = cmpOr(b.name, a.name), b.titled
 	}
 	if a.website == "" {
 		a.website, a.domain = b.website, b.domain
@@ -164,6 +194,8 @@ func merge(a, b *candidate) {
 		}
 	}
 	a.address = cmpOr(a.address, b.address)
+	a.snippet = cmpOr(a.snippet, b.snippet)
+	a.found = cmpOr(a.found, b.found)
 	a.inn = cmpOr(a.inn, b.inn)
 	for _, c := range b.categories {
 		if !slices.Contains(a.categories, c) {
@@ -181,28 +213,37 @@ func merge(a, b *candidate) {
 	}
 }
 
-// collect merges the candidates of all sources into companies, keeping the order in which they
-// were first seen. Candidates without a name or any way to tell them apart are dropped.
+// collect merges the candidates of all sources into companies, taking the sources in turns so that none crowds out the others.
 func collect(groups ...[]*candidate) []*candidate {
 	var out []*candidate
-	for _, g := range groups {
-	next:
-		for _, c := range g {
-			if c == nil || c.name == "" || (c.domain == "" && len(c.phones) == 0) {
+	for i := 0; ; i++ {
+		more := false
+		for _, g := range groups {
+			if i >= len(g) {
 				continue
 			}
-			for _, o := range out {
-				if sameCompany(o, c) {
-					merge(o, c)
-					continue next
-				}
+			more = true
+			if c := g[i]; c != nil && c.name != "" && (c.domain != "" || len(c.phones) > 0) {
+				out = add(out, c)
 			}
-			out = append(out, c)
+		}
+		if !more {
+			break
 		}
 	}
 	// A company that several sources found is better documented: it goes first.
 	slices.SortStableFunc(out, func(a, b *candidate) int { return len(b.sources) - len(a.sources) })
 	return out
+}
+
+func add(out []*candidate, c *candidate) []*candidate {
+	for _, o := range out {
+		if sameCompany(o, c) {
+			merge(o, c)
+			return out
+		}
+	}
+	return append(out, c)
 }
 
 func cmpOr[T comparable](vals ...T) T {

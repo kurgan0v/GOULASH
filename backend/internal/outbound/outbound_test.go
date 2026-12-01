@@ -14,7 +14,7 @@ import (
 )
 
 func TestAllowedHostsArePinned(t *testing.T) {
-	want := []string{"openrouter.ai", "api.tavily.com", "api.apify.com", "suggestions.dadata.ru"}
+	want := []string{"openrouter.ai", "searchapi.api.cloud.yandex.net", "api.apify.com", "suggestions.dadata.ru"}
 	if !slices.Equal(AllowedHosts, want) {
 		t.Fatalf("AllowedHosts = %v; a new host is a decision about what leaves the service: update this test with it", AllowedHosts)
 	}
@@ -52,8 +52,8 @@ func TestGuardRefusesHostsOutsideTheAllowlist(t *testing.T) {
 	for _, u := range []string{
 		"https://169.254.169.254/latest/meta-data",
 		"https://evil.example/",
-		"http://api.tavily.com/search",          // plain http
-		"https://api.tavily.com.evil.example/x", // look-alike
+		"http://api.apify.com/v2/acts",         // plain http
+		"https://api.apify.com.evil.example/x", // look-alike
 	} {
 		if _, err := c.Do(t.Context(), get(u)); !errors.Is(err, ErrHostNotAllowed) {
 			t.Errorf("%s: err = %v, want ErrHostNotAllowed", u, err)
@@ -74,7 +74,7 @@ func TestDoRetriesABusyServiceAndSucceeds(t *testing.T) {
 			return answer(200, `{"ok":true}`, nil), nil
 		})
 		start := time.Now()
-		body, err := c.Do(t.Context(), get("https://api.tavily.com/search"))
+		body, err := c.Do(t.Context(), get("https://api.apify.com/v2/acts"))
 		if err != nil {
 			t.Fatal(err)
 		}

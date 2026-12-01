@@ -24,7 +24,7 @@ import (
 // the service, so a test pins this list.
 var AllowedHosts = []string{
 	"openrouter.ai",
-	"api.tavily.com",
+	"searchapi.api.cloud.yandex.net",
 	"api.apify.com",
 	"suggestions.dadata.ru",
 }

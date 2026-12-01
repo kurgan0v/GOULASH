@@ -173,10 +173,24 @@ export interface components {
       /** Format: date-time */
       at: string;
       /** @enum {string} */
-      kind: 'stage' | 'source' | 'merged' | 'sites' | 'candidate' | 'company' | 'done' | 'failed';
+      kind:
+        | 'stage'
+        | 'plan'
+        | 'source'
+        | 'triage'
+        | 'directory'
+        | 'merged'
+        | 'sites'
+        | 'candidate'
+        | 'company'
+        | 'done'
+        | 'failed';
       data:
         | components['schemas']['StageEvent']
+        | components['schemas']['PlanEvent']
         | components['schemas']['SourceEvent']
+        | components['schemas']['TriageEvent']
+        | components['schemas']['DirectoryEvent']
         | components['schemas']['MergedEvent']
         | components['schemas']['SitesEvent']
         | components['schemas']['CandidateEvent']
@@ -187,6 +201,24 @@ export interface components {
     StageEvent: {
       /** @enum {string} */
       stage: 'discovering' | 'reading_sites' | 'analyzing' | 'checking_companies' | 'ranking';
+    };
+    PlanEvent: {
+      map_queries: string[];
+      web_queries: string[];
+      cost_usd: number;
+    };
+    TriageEvent: {
+      results: number;
+      suppliers: number;
+      directories: number;
+      dropped: number;
+      cost_usd: number;
+    };
+    DirectoryEvent: {
+      name: string;
+      url: string;
+      companies: number;
+      cost_usd: number;
     };
     SourceEvent: {
       /** @enum {string} */
@@ -208,10 +240,10 @@ export interface components {
     CandidateEvent: {
       name: string;
       website: string;
-      sources: ('web' | '2gis' | 'yandex_maps' | 'register')[];
+      sources: ('web' | '2gis' | 'yandex_maps' | 'register' | 'directory')[];
       pages: number;
       /** @enum {string} */
-      verdict: 'kept' | 'dropped' | 'failed';
+      verdict: 'kept' | 'likely' | 'dropped' | 'failed';
       reason: string;
       cost_usd: number;
     };
@@ -245,6 +277,8 @@ export interface components {
     Reason: {
       /** @enum {string} */
       code:
+        | 'category_confirmed'
+        | 'category_unconfirmed'
         | 'serves_region'
         | 'wrong_region'
         | 'company_inactive'
@@ -281,7 +315,7 @@ export interface components {
       url: string;
       title: string;
       /** @enum {string} */
-      kind: 'web' | '2gis' | 'yandex_maps' | 'register';
+      kind: 'web' | '2gis' | 'yandex_maps' | 'register' | 'directory';
     };
     /** @enum {string} */
     ShortlistStatus: 'new' | 'contacted' | 'negotiating' | 'rejected';
@@ -301,6 +335,11 @@ export interface components {
       summary: string;
       /** @enum {string} */
       kind: 'manufacturer' | 'distributor' | 'wholesaler' | 'importer' | 'unknown' | '';
+      /**
+       * @description exact when the sources name the product, likely when the supplier only deals in its group.
+       * @enum {string}
+       */
+      category_fit: 'exact' | 'likely' | '';
       products: string[];
       /** @description An http(s) URL or empty. */
       website: string;

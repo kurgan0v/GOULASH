@@ -29,7 +29,9 @@ services:
       DATABASE_URL: postgres://goulash:${POSTGRES_PASSWORD}@postgres:5432/goulash?sslmode=disable
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY, see .env.example}
       OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
-      TAVILY_API_KEY: ${TAVILY_API_KEY:?set TAVILY_API_KEY, see .env.example}
+      YANDEX_SEARCH_API_KEY: ${YANDEX_SEARCH_API_KEY:?set YANDEX_SEARCH_API_KEY, see .env.example}
+      YANDEX_FOLDER_ID: ${YANDEX_FOLDER_ID:?set YANDEX_FOLDER_ID, see .env.example}
+      RUB_PER_USD: ${RUB_PER_USD:-80}
       APIFY_TOKEN: ${APIFY_TOKEN:?set APIFY_TOKEN, see .env.example}
       DADATA_API_KEY: ${DADATA_API_KEY:?set DADATA_API_KEY, see .env.example}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}

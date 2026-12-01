@@ -22,6 +22,8 @@ type Ranked struct {
 // The rules of the score, in the order the interface lists them. Each credits only what a source
 // shows; what no source says earns nothing, so a supplier with an empty card cannot rank high.
 const (
+	pointsConfirmed     = 10
+	pointsUnconfirmed   = -15
 	pointsServesRegion  = 25
 	pointsWrongRegion   = -30
 	pointsPhone         = 10
@@ -49,6 +51,12 @@ func Score(c Card, now time.Time) Ranked {
 	var reasons []Reason
 	add := func(code string, points int) { reasons = append(reasons, Reason{Code: code, Points: points}) }
 
+	switch c.CategoryFit {
+	case Exact:
+		add("category_confirmed", pointsConfirmed)
+	case Likely:
+		add("category_unconfirmed", pointsUnconfirmed)
+	}
 	switch c.ServesRegion {
 	case Yes:
 		add("serves_region", pointsServesRegion)

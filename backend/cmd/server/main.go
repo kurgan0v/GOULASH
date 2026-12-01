@@ -17,11 +17,12 @@ import (
 	"goulash/internal/apify"
 	"goulash/internal/config"
 	"goulash/internal/dadata"
+	"goulash/internal/fetch"
 	"goulash/internal/finder"
 	"goulash/internal/httpapi"
 	"goulash/internal/llm"
 	"goulash/internal/storage"
-	"goulash/internal/tavily"
+	"goulash/internal/yandex"
 )
 
 const (
@@ -57,13 +58,15 @@ func run(logger *slog.Logger) error {
 	}
 
 	f := &finder.Finder{
-		Maps:     apify.New(cfg.ApifyKey),
-		Web:      tavily.New(cfg.TavilyKey),
-		Model:    llm.New(cfg.OpenRouterKey, cfg.Model),
-		Register: dadata.New(cfg.DaDataKey),
-		Store:    db,
-		Logger:   logger,
-		Now:      time.Now,
+		Maps:      apify.New(cfg.ApifyKey),
+		Search:    yandex.New(cfg.YandexKey, cfg.YandexFolder),
+		Pages:     fetch.New(),
+		Model:     llm.New(cfg.OpenRouterKey, cfg.Model),
+		Register:  dadata.New(cfg.DaDataKey),
+		Store:     db,
+		Logger:    logger,
+		Now:       time.Now,
+		RubPerUSD: cfg.RubPerUSD,
 	}
 	// Searches get their own context: on shutdown the server first stops taking requests, then
 	// the searches are told to stop and recorded as interrupted.

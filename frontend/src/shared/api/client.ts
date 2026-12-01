@@ -83,7 +83,10 @@ export type Costs = Schemas['Costs'];
 export type SearchEvent = Pick<Schemas['SearchEvent'], 'id' | 'at'> &
   (
     | { kind: 'stage'; data: Schemas['StageEvent'] }
+    | { kind: 'plan'; data: Schemas['PlanEvent'] }
     | { kind: 'source'; data: Schemas['SourceEvent'] }
+    | { kind: 'triage'; data: Schemas['TriageEvent'] }
+    | { kind: 'directory'; data: Schemas['DirectoryEvent'] }
     | { kind: 'merged'; data: Schemas['MergedEvent'] }
     | { kind: 'sites'; data: Schemas['SitesEvent'] }
     | { kind: 'candidate'; data: Schemas['CandidateEvent'] }

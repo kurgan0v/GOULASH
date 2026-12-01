@@ -14,6 +14,24 @@ export function describe(ev: SearchEvent): Line {
   switch (ev.kind) {
     case 'stage':
       return { text: texts.stages[ev.data.stage], tone: 'info' };
+    case 'plan':
+      return {
+        text: f.plan(ev.data.map_queries, ev.data.web_queries),
+        cost: ev.data.cost_usd,
+        tone: 'info',
+      };
+    case 'triage':
+      return {
+        text: f.triage(ev.data.results, ev.data.suppliers, ev.data.directories),
+        cost: ev.data.cost_usd,
+        tone: 'info',
+      };
+    case 'directory':
+      return {
+        text: f.directory(ev.data.name, ev.data.companies),
+        cost: ev.data.cost_usd,
+        tone: ev.data.companies > 0 ? 'ok' : 'info',
+      };
     case 'source': {
       const name = f.sources[ev.data.source];
       return ev.data.failed
@@ -31,6 +49,7 @@ export function describe(ev: SearchEvent): Line {
     case 'candidate': {
       const d = ev.data;
       if (d.verdict === 'kept') return { text: f.kept(d.name), cost: d.cost_usd, tone: 'ok' };
+      if (d.verdict === 'likely') return { text: f.likely(d.name), cost: d.cost_usd, tone: 'ok' };
       if (d.verdict === 'dropped')
         return { text: f.dropped(d.name, d.reason), cost: d.cost_usd, tone: 'bad' };
       return { text: f.failed(d.name), tone: 'warn' };

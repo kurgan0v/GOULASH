@@ -9,6 +9,7 @@ export function supplier(over: Partial<Supplier> = {}): Supplier {
     name: 'Сыроварня',
     summary: '',
     kind: 'unknown',
+    category_fit: 'exact',
     products: [],
     website: '',
     phones: [],
