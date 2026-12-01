@@ -1,6 +1,6 @@
 import { Link, Outlet } from '@tanstack/react-router';
 
-import { useShortlist } from '@/entities/queries';
+import { useShortlist } from '@/entities/shortlist';
 import { texts } from '@/shared/texts';
 
 export function Layout() {

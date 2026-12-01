@@ -5,10 +5,10 @@ import {
   type RouterHistory,
 } from '@tanstack/react-router';
 
-import { HomePage } from '@/pages/HomePage';
-import { NotFoundPage } from '@/pages/NotFoundPage';
-import { SearchPage } from '@/pages/SearchPage';
-import { ShortlistPage } from '@/pages/ShortlistPage';
+import { HomePage } from '@/pages/home';
+import { NotFoundPage } from '@/pages/not-found';
+import { SearchPage } from '@/pages/search';
+import { ShortlistPage } from '@/pages/shortlist';
 
 import { Layout } from './Layout';
 
