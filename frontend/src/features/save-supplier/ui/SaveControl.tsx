@@ -1,11 +1,11 @@
 import { HeartFilled, HeartOutlined } from '@ant-design/icons';
-import { App, Button, Input, Select, Space } from 'antd';
-import { useState } from 'react';
+import { App, Button, Select, Space } from 'antd';
 
 import { statusOptions, useSave, useUnsave } from '@/entities/shortlist';
 import type { Supplier } from '@/shared/api/client';
 import { errorMessage } from '@/shared/lib/format';
 import { texts } from '@/shared/texts';
+import { NoteEditor } from '@/shared/ui/NoteEditor';
 
 interface Props {
   supplier: Supplier;
@@ -18,7 +18,6 @@ export function SaveControl({ supplier, searchId }: Props) {
   const save = useSave();
   const unsave = useUnsave();
   const saved = supplier.saved;
-  const [note, setNote] = useState(saved?.note ?? '');
 
   const onError = (err: unknown) => void message.error(errorMessage(err));
 
@@ -53,22 +52,16 @@ export function SaveControl({ supplier, searchId }: Props) {
           }
         />
       </Space>
-      <Input.TextArea
-        className="save-note"
-        aria-label={texts.card.note}
-        placeholder={texts.card.notePlaceholder}
-        value={note}
-        maxLength={2000}
-        autoSize={{ minRows: 1, maxRows: 5 }}
-        onChange={(e) => setNote(e.target.value)}
-        onBlur={() => {
-          if (note.trim() !== saved.note) {
-            save.mutate(
-              { supplier, searchId, status: saved.status, note: note.trim() },
-              { onError, onSuccess: () => void message.success(texts.card.noteSaved) },
-            );
-          }
-        }}
+      <NoteEditor
+        value={saved.note}
+        onSave={(note) =>
+          save
+            .mutateAsync({ supplier, searchId, status: saved.status, note })
+            .catch((err: unknown) => {
+              onError(err);
+              throw err;
+            })
+        }
       />
     </div>
   );

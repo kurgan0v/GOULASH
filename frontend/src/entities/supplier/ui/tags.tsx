@@ -13,19 +13,35 @@ export function RegionTag({ supplier: s }: { supplier: Supplier }) {
   return <span className="pill">{texts.card.servesRegion.unknown}</span>;
 }
 
-/** The state of the company in the register, when it was found there. */
+/** The state of the company in the register in a short pill, when it was found there. */
 export function CompanyTag({ supplier: s }: { supplier: Supplier }) {
   const c = s.company;
   if (!c) return null;
-  const year = c.registered_at ? new Date(c.registered_at).getFullYear() : null;
   return (
     <span className={c.status === 'active' ? 'pill pill-ok' : 'pill pill-bad'}>
       <SafetyCertificateOutlined />
       {texts.companyStatus[c.status]}
-      {year !== null && c.status === 'active' ? `, ${texts.card.registered(year)}` : ''}
-      {c.revenue && c.status === 'active'
-        ? `, ${texts.card.revenue(formatRUB(c.revenue.rub), c.revenue.year)}`
-        : ''}
     </span>
+  );
+}
+
+/** The register entry as plain text for the grid of facts: the state, the year of registration and the revenue. */
+export function CompanyFact({ supplier: s }: { supplier: Supplier }) {
+  const c = s.company;
+  if (!c) return null;
+  const year = c.registered_at ? new Date(c.registered_at).getFullYear() : null;
+  const details = [
+    year !== null && c.status === 'active' ? texts.card.registered(year) : '',
+    c.revenue && c.status === 'active'
+      ? texts.card.revenue(formatRUB(c.revenue.rub), c.revenue.year)
+      : '',
+  ].filter(Boolean);
+  return (
+    <>
+      <span className={c.status === 'active' ? 'fact-ok' : 'fact-bad'}>
+        {texts.companyStatus[c.status]}
+      </span>
+      {details.length > 0 && `, ${details.join(', ')}`}
+    </>
   );
 }

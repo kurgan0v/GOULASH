@@ -46,6 +46,8 @@ export const theme: ThemeConfig = {
       optionSelectedColor: '#1F1D1A',
       optionSelectedFontWeight: 600,
       optionActiveBg: '#F3F1EC',
+      // An open list marks the selected option active too; antd paints that with a tint of the accent unless told otherwise.
+      controlItemBgActiveHover: '#F3F1EC',
     },
     Checkbox: { colorPrimary: '#2F5D50' },
     Collapse: { headerBg: '#F3F1EC', contentBg: '#FFFFFF', borderRadiusLG: 24 },

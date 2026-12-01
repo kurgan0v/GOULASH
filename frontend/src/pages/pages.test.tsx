@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -341,18 +341,47 @@ describe('home page', () => {
 });
 
 describe('shortlist page', () => {
+  const item = {
+    ...supplier({
+      name: 'Сыроварня',
+      saved: { status: 'contacted', note: 'Ждём прайс', updated_at: '2026-12-01T12:00:00Z' },
+    }),
+    search: { id, category: 'Сыр', region: 'Казань' },
+  };
+
   it('lists saved suppliers with their notes', async () => {
-    const item = {
-      ...supplier({
-        name: 'Сыроварня',
-        saved: { status: 'contacted', note: 'Ждём прайс', updated_at: '2026-12-01T12:00:00Z' },
-      }),
-      search: { id, category: 'Сыр', region: 'Казань' },
-    };
     mockApi(() => ({ status: 200, body: { items: [item] } }));
     renderApp('/shortlist');
-    const table = await screen.findByRole('table');
-    expect(within(table).getByText('Сыроварня')).toBeInTheDocument();
-    expect(within(table).getByDisplayValue('Ждём прайс')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Сыроварня' })).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Ждём прайс')).toBeInTheDocument();
+  });
+
+  it('saves a note with its button', async () => {
+    const calls = mockApi((method) =>
+      method === 'PUT'
+        ? {
+            status: 200,
+            body: {
+              saved: {
+                status: 'contacted',
+                note: 'Прайс получен',
+                updated_at: '2026-12-01T13:00:00Z',
+              },
+            },
+          }
+        : { status: 200, body: { items: [item] } },
+    );
+    renderApp('/shortlist');
+    const field = await screen.findByDisplayValue('Ждём прайс');
+    expect(screen.queryByRole('button', { name: texts.card.noteSave })).not.toBeInTheDocument();
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Прайс получен');
+    await userEvent.click(screen.getByRole('button', { name: texts.card.noteSave }));
+    await waitFor(() => {
+      expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+        status: 'contacted',
+        note: 'Прайс получен',
+      });
+    });
   });
 });

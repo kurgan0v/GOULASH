@@ -1004,3 +1004,106 @@ a:hover {
 .notice {
   margin: 12px 0;
 }
+
+/* Shortlist: tiles with one grid of terms, so suppliers compare by scanning down. */
+.shortlist-head {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.shortlist-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex: none;
+}
+
+.facts-wide {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pill-score {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.pill-link {
+  text-decoration: none;
+}
+
+.pill-link:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+
+.shortlist-card .contacts {
+  padding-bottom: 12px;
+}
+
+/* Note: the save button and the saved mark live inside the field, in room kept for them, and fade in without moving anything. */
+.note-editor {
+  position: relative;
+}
+
+.note-editor .ant-input {
+  padding-right: 128px;
+}
+
+.note-action {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s var(--ease);
+}
+
+.note-action[data-shown='true'] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.note-saved {
+  display: inline-block;
+  padding: 0 8px;
+  color: var(--accent);
+  font-size: 14px;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+@media (max-width: 1023px) {
+  .facts-wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .facts-wide {
+    grid-template-columns: 1fr;
+  }
+
+  .shortlist-head {
+    flex-direction: column;
+  }
+
+  .shortlist-actions {
+    width: 100%;
+  }
+
+  .shortlist-actions .ant-select {
+    flex: 1;
+  }
+}
+
+.fact-ok {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.fact-bad {
+  color: var(--danger);
+  font-weight: 600;
+}

@@ -14,7 +14,7 @@ import { texts } from '@/shared/texts';
 
 import { ExternalLink } from '@/shared/ui/ExternalLink';
 import { SaveControl } from '@/features/save-supplier';
-import { CompanyTag, RegionTag, ScoreBadge } from '@/entities/supplier';
+import { CompanyFact, CompanyTag, RegionTag, ScoreBadge } from '@/entities/supplier';
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   const empty =
@@ -79,6 +79,11 @@ export function SupplierCard({ supplier: s, searchId }: Props) {
         <Fact label={texts.card.regions}>{s.regions.join(', ')}</Fact>
         <Fact label={texts.card.certificates}>{s.certificates.join(', ')}</Fact>
         <Fact label={texts.card.products}>{s.products.join(', ')}</Fact>
+        {s.company && (
+          <Fact label={texts.columns.company}>
+            <CompanyFact supplier={s} />
+          </Fact>
+        )}
       </div>
 
       <div className="contacts">
@@ -121,7 +126,7 @@ export function SupplierCard({ supplier: s, searchId }: Props) {
       )}
 
       <div className="card-actions">
-        <SaveControl key={s.saved?.updated_at ?? 'none'} supplier={s} searchId={searchId} />
+        <SaveControl key={s.saved ? 'saved' : 'none'} supplier={s} searchId={searchId} />
       </div>
     </article>
   );
