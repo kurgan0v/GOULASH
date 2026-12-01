@@ -92,17 +92,19 @@ export function SearchForm({ initial, withExamples = false }: Props) {
       {start.isError && <Alert type="error" showIcon title={errorMessage(start.error)} />}
       {withExamples && (
         <div className="examples">
-          <span>{texts.home.examples}</span>
-          {texts.exampleCategories.map((c) => (
-            <button
-              key={c}
-              type="button"
-              className="example-chip"
-              onClick={() => form.setFieldValue('category', c)}
-            >
-              {c}
-            </button>
-          ))}
+          <span className="examples-label">{texts.home.examples}</span>
+          <div className="examples-list">
+            {texts.exampleCategories.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className="chip"
+                onClick={() => form.setFieldValue('category', c)}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>

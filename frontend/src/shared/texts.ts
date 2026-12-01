@@ -15,7 +15,7 @@ export const texts = {
 
   home: {
     title: 'Найдём поставщиков продуктов и упаковки за пару минут',
-    lead: 'Укажите, что вы закупаете и где. Сервис соберёт поставщиков из 2ГИС, Яндекс Карт, поиска Яндекса и отраслевых каталогов, прочитает их условия, проверит компании в государственном реестре и подскажет, кому написать первым.',
+    lead: 'Укажите, что вы закупаете и где. Сервис соберёт поставщиков из 2ГИС, Яндекс Карт и поиска Яндекса, прочитает их условия, проверит компании в государственном реестре и подскажет, кому написать первым.',
     examples: 'Например:',
     historyTitle: 'Ваши недавние поиски',
     howTitle: 'Как это работает',
@@ -110,10 +110,6 @@ export const texts = {
       `Запросы: на картах — ${maps.join(', ')}; в поиске — ${web.join(', ')}`,
     triage: (results: number, suppliers: number, directories: number) =>
       `Разобрали выдачу: ${results} ${plural(results, 'сайт', 'сайта', 'сайтов')}, из них поставщиков ${suppliers}, каталогов ${directories}`,
-    directory: (name: string, companies: number) =>
-      companies > 0
-        ? `${name}: в списке ${companies} ${plural(companies, 'поставщик', 'поставщика', 'поставщиков')}`
-        : `${name}: подходящих поставщиков нет`,
     source: (name: string, found: number) => `${name}: найдено ${found}`,
     sourceFailed: (name: string) => `${name}: источник не ответил`,
     merged: (found: number, companies: number, kept: number) =>
@@ -144,7 +140,10 @@ export const texts = {
     empty:
       'Поставщиков по этому запросу не нашлось. Попробуйте назвать товар иначе или выбрать соседний город.',
     filteredEmpty: 'Под выбранные фильтры никто не подходит.',
-    resetFilters: 'Сбросить фильтры',
+    resetFilters: 'Сбросить',
+    filtersTitle: 'Фильтры и сортировка',
+    filtersButton: (n: number) => (n > 0 ? `Фильтры · ${n}` : 'Фильтры'),
+    show: (n: number) => `Показать ${n}`,
     newSearch: 'Новый поиск',
     sortLabel: 'Сортировка',
     sort: { score: 'По рейтингу сервиса', completeness: 'По полноте данных', name: 'По названию' },
@@ -227,7 +226,6 @@ export const texts = {
     '2gis': '2ГИС',
     yandex_maps: 'Яндекс Карты',
     register: 'Реестр',
-    directory: 'Каталог',
   },
   ratingSources: { '2gis': '2ГИС', yandex_maps: 'Яндекс Картах' },
   reasons: {
@@ -301,8 +299,6 @@ export const texts = {
     generic: 'Что-то пошло не так. Попробуйте ещё раз.',
   },
   notFound: { title: 'Такой страницы нет', back: 'На главную' },
-  footer:
-    'Тестовое задание Goulash.tech. Данные собираются из открытых источников; перед сделкой проверяйте условия у поставщика.',
 } as const;
 
 /** Picks the Russian plural form for n: 1 поставщик, 2 поставщика, 5 поставщиков. */

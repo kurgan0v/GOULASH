@@ -1,17 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
-import {
-  Alert,
-  Button,
-  Card,
-  Checkbox,
-  Collapse,
-  Drawer,
-  Empty,
-  Result,
-  Select,
-  Skeleton,
-  Typography,
-} from 'antd';
+import { Alert, Button, Collapse, Drawer, Empty, Result, Select, Skeleton } from 'antd';
 import { useMemo, useState } from 'react';
 
 import { useSearchEvents } from '@/entities/events';
@@ -45,6 +33,7 @@ export function SearchPage({ searchId }: { searchId: string }) {
   const [sort, setSort] = useState<Sort>('score');
   const [compared, setCompared] = useState<string[]>([]);
   const [comparing, setComparing] = useState(false);
+  const [sheet, setSheet] = useState(false);
 
   const data = query.data;
   useDocumentTitle(
@@ -65,10 +54,8 @@ export function SearchPage({ searchId }: { searchId: string }) {
   const { search, suppliers } = query.data;
   const header = (
     <div className="search-header">
-      <Typography.Title level={2} style={{ margin: 0 }}>
-        {search.category}
-      </Typography.Title>
-      <Typography.Text type="secondary">{search.region}</Typography.Text>
+      <h1 className="h1">{search.category}</h1>
+      <span className="region">{search.region}</span>
       {search.status !== 'running' && search.costs.total_usd > 0 && (
         <CostBadge costs={search.costs} />
       )}
@@ -131,13 +118,43 @@ export function SearchPage({ searchId }: { searchId: string }) {
   const toggleCompare = (id: string, on: boolean) =>
     setCompared((list) => (on ? [...list, id] : list.filter((x) => x !== id)));
   const comparedSuppliers = suppliers.filter((s) => compared.includes(s.id));
+  const activeFilters = filterKeys.filter((k) => filters[k]).length;
+  const chips = filterKeys.map((k) => (
+    <button
+      key={k}
+      type="button"
+      className="chip"
+      aria-pressed={filters[k]}
+      onClick={() => setFilters({ ...filters, [k]: !filters[k] })}
+    >
+      {texts.results.filters[k]}
+    </button>
+  ));
+  const sortSelect = (
+    <Select
+      aria-label={texts.results.sortLabel}
+      value={sort}
+      options={sortOptions}
+      onChange={setSort}
+      style={{ minWidth: 220, width: '100%', maxWidth: 260 }}
+    />
+  );
+  const compareButton = (
+    <Button
+      disabled={compared.length < 2}
+      title={texts.results.compareHint}
+      onClick={() => setComparing(true)}
+    >
+      {texts.results.compare(compared.length)}
+    </Button>
+  );
 
   return (
     <>
       {header}
-      <Card className="search-again">
+      <div className="search-again">
         <SearchForm initial={{ category: search.category, region: search.region }} />
-      </Card>
+      </div>
       {history}
 
       {suppliers.length === 0 ? (
@@ -146,35 +163,42 @@ export function SearchPage({ searchId }: { searchId: string }) {
         <>
           {search.advice && <AdviceCard advice={search.advice} suppliers={suppliers} />}
 
-          <div className="toolbar">
-            <Typography.Text strong>{texts.results.count(visible.length)}</Typography.Text>
-            {filterKeys.map((k) => (
-              <Checkbox
-                key={k}
-                checked={filters[k]}
-                onChange={(e) => setFilters({ ...filters, [k]: e.target.checked })}
-              >
-                {texts.results.filters[k]}
-              </Checkbox>
-            ))}
+          <div className="toolbar desktop-only">
+            <span className="toolbar-count">{texts.results.count(visible.length)}</span>
             <span className="toolbar-spacer" />
-            <Select
-              aria-label={texts.results.sortLabel}
-              value={sort}
-              options={sortOptions}
-              onChange={setSort}
-              style={{ minWidth: 200 }}
-            />
-            <Button
-              type="primary"
-              ghost
-              disabled={compared.length < 2}
-              title={texts.results.compareHint}
-              onClick={() => setComparing(true)}
-            >
-              {texts.results.compare(compared.length)}
-            </Button>
+            {sortSelect}
+            {compareButton}
           </div>
+          <div className="toolbar desktop-only">{chips}</div>
+          <div className="toolbar mobile-only">
+            <span className="toolbar-count">{texts.results.count(visible.length)}</span>
+            <span className="toolbar-spacer" />
+            <Button onClick={() => setSheet(true)}>
+              {texts.results.filtersButton(activeFilters)}
+            </Button>
+            {compared.length > 0 && compareButton}
+          </div>
+          <Drawer
+            className="sheet"
+            title={texts.results.filtersTitle}
+            open={sheet}
+            onClose={() => setSheet(false)}
+            placement="bottom"
+            size="auto"
+            footer={
+              <div className="sheet-actions">
+                <Button size="large" onClick={() => setFilters(noFilters)}>
+                  {texts.results.resetFilters}
+                </Button>
+                <Button size="large" type="primary" onClick={() => setSheet(false)}>
+                  {texts.results.show(visible.length)}
+                </Button>
+              </div>
+            }
+          >
+            <div className="sheet-chips">{chips}</div>
+            {sortSelect}
+          </Drawer>
 
           {visible.length === 0 ? (
             <Empty description={texts.results.filteredEmpty}>

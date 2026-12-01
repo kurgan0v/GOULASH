@@ -5,7 +5,7 @@ import {
   PhoneOutlined,
   StarFilled,
 } from '@ant-design/icons';
-import { Card, Checkbox, Tag, Tooltip, Typography } from 'antd';
+import { Checkbox, Tooltip } from 'antd';
 import type { ReactNode } from 'react';
 
 import type { Supplier } from '@/shared/api/client';
@@ -14,8 +14,8 @@ import { texts } from '@/shared/texts';
 
 import { ExternalLink } from './ExternalLink';
 import { SaveControl } from './SaveControl';
-import { CompanyTag, RegionTag } from './tags';
 import { ScoreBadge } from './ScoreBadge';
+import { CompanyTag, RegionTag } from './tags';
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   const empty =
@@ -37,59 +37,50 @@ interface Props {
   onCompare: (id: string, on: boolean) => void;
 }
 
+/** One supplier: score, who it is, the terms a buyer asks about, contacts and sources. */
 export function SupplierCard({ supplier: s, searchId, compared, onCompare }: Props) {
+  const sources = s.sources.filter(
+    (src, i) => s.sources.findIndex((x) => x.kind === src.kind) === i,
+  );
   return (
-    <Card id={`supplier-${s.position}`} className="supplier-card">
+    <article id={`supplier-${s.position}`} className="supplier-card">
       <div className="card-head">
         <ScoreBadge supplier={s} />
         <div className="card-title">
-          <Typography.Title level={4} style={{ margin: 0 }}>
-            {s.name}
-          </Typography.Title>
+          <h3>{s.name}</h3>
           <div className="tags">
-            <Tag color={s.kind === 'manufacturer' ? 'geekblue' : undefined}>
+            <span className={s.kind === 'manufacturer' ? 'pill pill-dark' : 'pill'}>
               {texts.kinds[s.kind]}
-            </Tag>
+            </span>
             {s.category_fit === 'likely' && (
               <Tooltip title={texts.card.likelyHint}>
-                <Tag color="gold">{texts.card.likely}</Tag>
+                <span className="pill pill-warn">{texts.card.likely}</span>
               </Tooltip>
             )}
             <RegionTag supplier={s} />
             <CompanyTag supplier={s} />
             {s.rating && (
-              <Tag icon={<StarFilled style={{ color: '#f59e0b' }} />}>
+              <span className="pill">
+                <StarFilled />
                 {texts.card.rating(
                   s.rating.value,
                   s.rating.reviews,
                   texts.ratingSources[s.rating.source],
                 )}
-              </Tag>
+              </span>
             )}
           </div>
         </div>
-        <Checkbox checked={compared} onChange={(e) => onCompare(s.id, e.target.checked)}>
-          {texts.card.compare}
-        </Checkbox>
       </div>
 
-      {s.summary && (
-        <Typography.Paragraph style={{ margin: '12px 0 0' }}>{s.summary}</Typography.Paragraph>
-      )}
+      {s.summary && <p className="card-summary">{s.summary}</p>}
 
       <div className="facts">
         <Fact label={texts.card.minOrder}>{s.min_order}</Fact>
         <Fact label={texts.card.price}>{s.price}</Fact>
         <Fact label={texts.card.delivery}>{s.delivery}</Fact>
         <Fact label={texts.card.regions}>{s.regions.join(', ')}</Fact>
-        <Fact label={texts.card.certificates}>
-          {s.certificates.length > 0 &&
-            s.certificates.map((c) => (
-              <Tag key={c} color="green">
-                {c}
-              </Tag>
-            ))}
-        </Fact>
+        <Fact label={texts.card.certificates}>{s.certificates.join(', ')}</Fact>
         <Fact label={texts.card.products}>{s.products.join(', ')}</Fact>
       </div>
 
@@ -110,21 +101,21 @@ export function SupplierCard({ supplier: s, searchId, compared, onCompare }: Pro
           </ExternalLink>
         )}
         {s.address && (
-          <span>
+          <span className="muted">
             <EnvironmentOutlined /> {s.address}
           </span>
         )}
         {s.inn && (
-          <span>
+          <span className="muted">
             {texts.card.inn} {s.inn}
           </span>
         )}
       </div>
 
-      {s.sources.length > 0 && (
+      {sources.length > 0 && (
         <div className="sources">
-          <span className="fact-label">{texts.card.sources}:</span>
-          {s.sources.map((src) => (
+          <span>{texts.card.sources}:</span>
+          {sources.map((src) => (
             <ExternalLink key={src.url} href={src.url}>
               {texts.sourceKinds[src.kind]}
             </ExternalLink>
@@ -134,7 +125,10 @@ export function SupplierCard({ supplier: s, searchId, compared, onCompare }: Pro
 
       <div className="card-actions">
         <SaveControl key={s.saved?.updated_at ?? 'none'} supplier={s} searchId={searchId} />
+        <Checkbox checked={compared} onChange={(e) => onCompare(s.id, e.target.checked)}>
+          {texts.card.compare}
+        </Checkbox>
       </div>
-    </Card>
+    </article>
   );
 }

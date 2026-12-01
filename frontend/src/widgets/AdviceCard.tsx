@@ -1,5 +1,4 @@
 import { BulbOutlined } from '@ant-design/icons';
-import { Card, Typography } from 'antd';
 
 import type { Search, Supplier } from '@/shared/api/client';
 import { texts } from '@/shared/texts';
@@ -12,17 +11,15 @@ interface Props {
 /** The model's short answer to "whom to contact first", linking to the cards it names. */
 export function AdviceCard({ advice, suppliers }: Props) {
   return (
-    <Card className="advice">
-      <Typography.Title level={4} style={{ marginTop: 0 }}>
+    <section className="advice">
+      <h2>
         <BulbOutlined /> {texts.advice.title}
-      </Typography.Title>
-      <Typography.Paragraph type="secondary" style={{ fontSize: 13 }}>
-        {texts.advice.subtitle}
-      </Typography.Paragraph>
-      {advice.summary && <Typography.Paragraph>{advice.summary}</Typography.Paragraph>}
+      </h2>
+      <p className="note">{texts.advice.subtitle}</p>
+      {advice.summary && <p>{advice.summary}</p>}
       {advice.picks.length > 0 && (
         <>
-          <Typography.Text strong>{texts.advice.first}</Typography.Text>
+          <b>{texts.advice.first}</b>
           <ol className="advice-picks">
             {advice.picks.map((p) => {
               const s = suppliers.find((x) => x.position === p.position);
@@ -36,6 +33,6 @@ export function AdviceCard({ advice, suppliers }: Props) {
           </ol>
         </>
       )}
-    </Card>
+    </section>
   );
 }

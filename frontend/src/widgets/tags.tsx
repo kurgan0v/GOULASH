@@ -1,23 +1,27 @@
 import { SafetyCertificateOutlined } from '@ant-design/icons';
-import { Tag } from 'antd';
 
 import type { Supplier } from '@/shared/api/client';
 import { texts } from '@/shared/texts';
 
+/** Whether the supplier works in the region of the search. */
 export function RegionTag({ supplier: s }: { supplier: Supplier }) {
-  if (s.serves_region === 'yes') return <Tag color="green">{texts.card.servesRegion.yes}</Tag>;
-  if (s.serves_region === 'no') return <Tag color="red">{texts.card.servesRegion.no}</Tag>;
-  return <Tag>{texts.card.servesRegion.unknown}</Tag>;
+  if (s.serves_region === 'yes')
+    return <span className="pill pill-ok">{texts.card.servesRegion.yes}</span>;
+  if (s.serves_region === 'no')
+    return <span className="pill pill-bad">{texts.card.servesRegion.no}</span>;
+  return <span className="pill">{texts.card.servesRegion.unknown}</span>;
 }
 
+/** The state of the company in the register, when it was found there. */
 export function CompanyTag({ supplier: s }: { supplier: Supplier }) {
   const c = s.company;
   if (!c) return null;
   const year = c.registered_at ? new Date(c.registered_at).getFullYear() : null;
   return (
-    <Tag color={c.status === 'active' ? 'cyan' : 'red'} icon={<SafetyCertificateOutlined />}>
+    <span className={c.status === 'active' ? 'pill pill-ok' : 'pill pill-bad'}>
+      <SafetyCertificateOutlined />
       {texts.companyStatus[c.status]}
       {year !== null && c.status === 'active' ? `, ${texts.card.registered(year)}` : ''}
-    </Tag>
+    </span>
   );
 }

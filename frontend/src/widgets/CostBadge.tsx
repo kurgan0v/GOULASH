@@ -1,5 +1,5 @@
 import { DollarOutlined } from '@ant-design/icons';
-import { Popover, Tag } from 'antd';
+import { Popover } from 'antd';
 
 import type { Costs } from '@/shared/api/client';
 import { formatUSD } from '@/shared/lib/money';
@@ -28,9 +28,10 @@ export function CostBadge({ costs }: { costs: Costs }) {
   );
   return (
     <Popover title={c.label} content={content} trigger="click">
-      <Tag icon={<DollarOutlined />} className="cost-badge" role="button" tabIndex={0}>
+      <button type="button" className="pill pill-button">
+        <DollarOutlined />
         {c.label}: {formatUSD(costs.total_usd)}
-      </Tag>
+      </button>
     </Popover>
   );
 }

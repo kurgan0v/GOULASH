@@ -154,7 +154,7 @@ describe('search page', () => {
     );
     renderApp(`/searches/${id}`);
     await screen.findByRole('heading', { name: 'Далёкий' });
-    await userEvent.click(screen.getByRole('checkbox', { name: texts.results.filters.inRegion }));
+    await userEvent.click(screen.getByRole('button', { name: texts.results.filters.inRegion }));
     expect(screen.queryByRole('heading', { name: 'Далёкий' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Местный' })).toBeInTheDocument();
   });

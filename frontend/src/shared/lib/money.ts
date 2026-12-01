@@ -7,5 +7,5 @@ const usd = new Intl.NumberFormat('en-US', {
 
 /** Formats a cost in dollars with a tenth of a cent: $0.043. */
 export function formatUSD(n: number): string {
-  return usd.format(n);
+  return n > 0 && n < 0.0005 ? '<$0.001' : usd.format(n);
 }

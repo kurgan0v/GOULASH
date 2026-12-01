@@ -1,4 +1,4 @@
-import { Card, Progress, Typography } from 'antd';
+import { Progress } from 'antd';
 
 import type { Search, SearchEvent } from '@/shared/api/client';
 import { texts } from '@/shared/texts';
@@ -15,18 +15,20 @@ export function SearchProgress({
 }) {
   const analyzing = search.stage === 'analyzing' && search.found > 0;
   return (
-    <Card>
-      <Typography.Title level={4} style={{ marginTop: 0 }}>
-        {texts.progress.title}
-      </Typography.Title>
-      <Typography.Paragraph type="secondary">{texts.progress.note}</Typography.Paragraph>
-      <Typography.Text strong role="status">
+    <section className="progress">
+      <h2>{texts.progress.title}</h2>
+      <p className="note">{texts.progress.note}</p>
+      <b role="status">
         {texts.stages[search.stage]} · {texts.progress.counts(search.found, search.checked)}
-      </Typography.Text>
+      </b>
       {analyzing && (
-        <Progress percent={Math.round((search.checked / search.found) * 100)} size="small" />
+        <Progress
+          percent={Math.round((search.checked / search.found) * 100)}
+          size="small"
+          strokeColor="#2F5D50"
+        />
       )}
       <SearchFeed events={events} live />
-    </Card>
+    </section>
   );
 }
