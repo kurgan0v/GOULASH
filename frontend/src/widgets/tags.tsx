@@ -1,6 +1,7 @@
 import { SafetyCertificateOutlined } from '@ant-design/icons';
 
 import type { Supplier } from '@/shared/api/client';
+import { formatRUB } from '@/shared/lib/money';
 import { texts } from '@/shared/texts';
 
 /** Whether the supplier works in the region of the search. */
@@ -22,6 +23,9 @@ export function CompanyTag({ supplier: s }: { supplier: Supplier }) {
       <SafetyCertificateOutlined />
       {texts.companyStatus[c.status]}
       {year !== null && c.status === 'active' ? `, ${texts.card.registered(year)}` : ''}
+      {c.revenue && c.status === 'active'
+        ? `, ${texts.card.revenue(formatRUB(c.revenue.rub), c.revenue.year)}`
+        : ''}
     </span>
   );
 }

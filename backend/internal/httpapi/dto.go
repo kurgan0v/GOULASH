@@ -55,11 +55,18 @@ func toSaved(s *storage.Saved) *savedJSON {
 }
 
 type companyJSON struct {
-	Name         string     `json:"name"`
-	Status       string     `json:"status"`
-	RegisteredAt *time.Time `json:"registered_at"`
-	OKVED        string     `json:"okved"`
-	Address      string     `json:"address"`
+	Name         string       `json:"name"`
+	INN          string       `json:"inn"`
+	Revenue      *revenueJSON `json:"revenue"`
+	Status       string       `json:"status"`
+	RegisteredAt *time.Time   `json:"registered_at"`
+	OKVED        string       `json:"okved"`
+	Address      string       `json:"address"`
+}
+
+type revenueJSON struct {
+	RUB  int64 `json:"rub"`
+	Year int   `json:"year"`
 }
 
 type supplierJSON struct {
@@ -106,7 +113,10 @@ func toSupplier(s storage.Supplier) supplierJSON {
 		Sources: orEmpty(s.Sources), Saved: toSaved(s.Saved),
 	}
 	if c := s.Company; c != nil {
-		out.Company = &companyJSON{Name: c.Name, Status: string(c.Status), OKVED: c.OKVED, Address: c.Address}
+		out.Company = &companyJSON{Name: c.Name, INN: c.INN, Status: string(c.Status), OKVED: c.OKVED, Address: c.Address}
+		if c.RevenueYear > 0 {
+			out.Company.Revenue = &revenueJSON{RUB: c.RevenueRUB, Year: c.RevenueYear}
+		}
 		if !c.RegisteredAt.IsZero() {
 			at := c.RegisteredAt
 			out.Company.RegisteredAt = &at

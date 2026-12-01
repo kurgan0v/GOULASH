@@ -294,11 +294,14 @@ components:
     CompanyEvent:
       type: object
       additionalProperties: false
-      required: [name, inn, status]
+      required: [name, inn, status, found_by, revenue_rub, revenue_year]
       properties:
         name: { type: string }
         inn: { type: string }
         status: { type: string, enum: [active, liquidating, liquidated, bankrupt, reorganizing, not_found] }
+        found_by: { type: string, enum: [inn, name] }
+        revenue_rub: { type: integer }
+        revenue_year: { type: integer }
     DoneEvent:
       type: object
       additionalProperties: false
@@ -340,7 +343,7 @@ components:
       properties:
         code:
           type: string
-          enum: [category_confirmed, category_unconfirmed, serves_region, wrong_region, company_inactive, established_company, manufacturer, distributor,
+          enum: [category_confirmed, category_unconfirmed, serves_region, wrong_region, company_inactive, established_company, solid_revenue, manufacturer, distributor,
             has_phone, has_email, no_contacts, has_website, has_certificates, has_min_order, has_price,
             has_delivery, well_rated]
         points: { type: integer }
@@ -353,9 +356,20 @@ components:
         source: { type: string, enum: [2gis, yandex_maps] }
     Company:
       type: object
-      required: [name, status, registered_at, okved, address]
+      required: [name, inn, status, registered_at, okved, address, revenue]
       properties:
         name: { type: string }
+        inn: { type: string }
+        revenue:
+          description: The latest revenue the company reported, from the financial statements of the Federal Tax Service.
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [rub, year]
+              properties:
+                rub: { type: integer }
+                year: { type: integer }
         status: { type: string, enum: [active, liquidating, liquidated, bankrupt, reorganizing] }
         registered_at:
           oneOf:

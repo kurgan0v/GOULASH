@@ -14,7 +14,7 @@ import (
 )
 
 func TestAllowedHostsArePinned(t *testing.T) {
-	want := []string{"openrouter.ai", "searchapi.api.cloud.yandex.net", "api.apify.com", "suggestions.dadata.ru"}
+	want := []string{"openrouter.ai", "searchapi.api.cloud.yandex.net", "api.apify.com", "suggestions.dadata.ru", "bo.nalog.gov.ru"}
 	if !slices.Equal(AllowedHosts, want) {
 		t.Fatalf("AllowedHosts = %v; a new host is a decision about what leaves the service: update this test with it", AllowedHosts)
 	}

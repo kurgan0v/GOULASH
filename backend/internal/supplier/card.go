@@ -91,10 +91,14 @@ const (
 // Company is the register entry of a supplier.
 type Company struct {
 	Name         string        `json:"name"`
+	INN          string        `json:"inn"`
 	Status       CompanyStatus `json:"status"`
 	RegisteredAt time.Time     `json:"registered_at"`
 	OKVED        string        `json:"okved"`
 	Address      string        `json:"address"`
+	// RevenueRUB is the revenue of RevenueYear from the financial statements, zero when there are none.
+	RevenueRUB  int64 `json:"revenue_rub"`
+	RevenueYear int   `json:"revenue_year"`
 }
 
 // SourceKind is where a source came from.

@@ -130,7 +130,7 @@ func TestStreamEventsMatchTheContract(t *testing.T) {
 		"merged":    map[string]any{"found": 30, "companies": 26, "kept": 26},
 		"sites":     map[string]any{"requested": 40, "read": 31, "cost_usd": 0.05},
 		"candidate": map[string]any{"name": "Сыроварня", "website": "", "sources": []string{"2gis"}, "pages": 2, "verdict": "dropped", "reason": "розничный магазин", "cost_usd": 0.001},
-		"company":   map[string]any{"name": "Сыроварня", "inn": "7707083893", "status": "active"},
+		"company":   map[string]any{"name": "Сыроварня", "inn": "7707083893", "status": "active", "found_by": "name", "revenue_rub": 75897000, "revenue_year": 2025},
 		"done":      map[string]any{"suppliers": 4, "costs": map[string]any{"model_usd": 0.02, "maps_usd": 0.02, "web_usd": 0.05}},
 	}
 	for kind, data := range payloads {

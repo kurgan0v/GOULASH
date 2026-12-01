@@ -86,7 +86,7 @@ func TestAnswersMatchTheContract(t *testing.T) {
 		Website: "https://syr.ru", Phones: []string{"+78432000000"}, Emails: []string{"opt@syr.ru"}, INN: "7707083893",
 		ServesRegion: supplier.Yes, MinOrder: "от 20 кг", Certificates: []string{"ХАССП"},
 		Rating:  &supplier.Rating{Value: 4.8, Reviews: 25, Source: "2gis"},
-		Company: &supplier.Company{Name: "ООО Сыроварня", Status: supplier.Active, RegisteredAt: time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)},
+		Company: &supplier.Company{Name: "ООО Сыроварня", INN: "7707083893", Status: supplier.Active, RegisteredAt: time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC), RevenueRUB: 75_897_000, RevenueYear: 2025},
 		Sources: []supplier.Source{{URL: "https://2gis.ru/kazan/firm/1", Title: "Сыроварня", Kind: supplier.Maps2GIS}},
 	}
 	advice := &supplier.Advice{Summary: "Начните с сыроварни", Picks: []supplier.Pick{{Position: 1, Why: "производитель"}}}

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,6 +17,7 @@ import (
 
 	"goulash/internal/apify"
 	"goulash/internal/fetch"
+	"goulash/internal/girbo"
 	"goulash/internal/llm"
 	"goulash/internal/storage"
 	"goulash/internal/supplier"
@@ -111,6 +113,16 @@ func (r fakeRegister) FindByINN(_ context.Context, inn string) (*supplier.Compan
 	return r[inn], nil
 }
 
+func (r fakeRegister) FindByName(_ context.Context, name, _ string) (*supplier.Company, error) {
+	return r["name:"+name], nil
+}
+
+type fakeStatements map[string]*girbo.Revenue
+
+func (s fakeStatements) RevenueOf(_ context.Context, inn string) (*girbo.Revenue, error) {
+	return s[inn], nil
+}
+
 type fakeStore struct {
 	mu     sync.Mutex
 	stages []string
@@ -165,9 +177,11 @@ func (s *fakeStore) Fail(_ context.Context, _, code string, c storage.Costs) err
 }
 
 const (
-	goodName = "Сыроварня Казань"
-	cafeName = "Кафе Сырник"
-	goodINN  = "7707083893"
+	goodName  = "Сыроварня Казань"
+	cafeName  = "Кафе Сырник"
+	goodINN   = "7707083893"
+	dairyName = "Молочный двор"
+	dairyINN  = "7736207543"
 )
 
 var search = storage.Search{ID: "s1", Category: "сыр", Region: "Казань"}
@@ -176,9 +190,13 @@ func newFinder(maps Maps, web fakeWeb, model Model) (*Finder, *fakeStore) {
 	store := &fakeStore{}
 	return &Finder{
 		Maps: maps, Search: web, Pages: web, Model: model, Store: store, RubPerUSD: 80,
-		Register: fakeRegister{goodINN: {Name: "ООО Сыроварня", Status: supplier.Active, RegisteredAt: time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)}},
-		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Now:      func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
+		Register: fakeRegister{
+			goodINN:             {Name: "ООО Сыроварня", INN: goodINN, Status: supplier.Active, RegisteredAt: time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)},
+			"name:" + dairyName: {Name: "ООО «Молочный двор»", INN: dairyINN, Status: supplier.Active},
+		},
+		Statements: fakeStatements{goodINN: {RUB: 75_897_000, Year: 2025}},
+		Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now:        func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
 	}, store
 }
 
@@ -340,5 +358,30 @@ func TestTriageAnswerFailsClosed(t *testing.T) {
 	_ = json.Unmarshal([]byte(`{"items":[{"n":1,"type":"supplier"},{"n":9,"type":"supplier"},{"n":2,"type":"hacked"}]}`), &a)
 	if got := a.kinds(3); strings.Join(got, ",") != "supplier,other,other" {
 		t.Errorf("kinds %v", got)
+	}
+}
+
+func TestRunFindsTheINNByNameAndTheRevenue(t *testing.T) {
+	maps, web, model := goodSources()
+	maps.gis = append(maps.gis, apify.Place{Name: dairyName, Phone: "+78433000000", URL: "https://2gis.ru/kazan/firm/3"})
+	model.answers[dairyName] = extraction{Fit: "likely", Kind: "wholesaler", ServesRegion: "yes"}
+	f, store := newFinder(maps, web, model)
+	f.Run(t.Context(), search)
+	byName := map[string]supplier.Ranked{}
+	for _, r := range store.ranked {
+		byName[r.Name] = r
+	}
+	if d := byName[dairyName]; d.INN != dairyINN || d.Company == nil {
+		t.Errorf("the dairy: INN %q, company %+v", d.INN, d.Company)
+	}
+	if g := byName[goodName]; g.Company == nil || g.Company.RevenueRUB != 75_897_000 || g.Company.RevenueYear != 2025 {
+		t.Errorf("the revenue: %+v", g.Company)
+	}
+	var how []string
+	for _, e := range store.of(EventCompany) {
+		how = append(how, e.(companyEvent).FoundBy)
+	}
+	if !slices.Contains(how, foundByName) || !slices.Contains(how, foundByINN) {
+		t.Errorf("found by %v", how)
 	}
 }

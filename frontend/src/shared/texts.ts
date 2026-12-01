@@ -120,6 +120,7 @@ export const texts = {
     failed: (name: string) => `${name} — не удалось разобрать`,
     company: (name: string, inn: string, status: string) => `${name}, ИНН ${inn}: ${status}`,
     companyNotFound: 'нет в реестре',
+    byName: 'найдена по названию',
     done: (n: number) => `Готово: ${n} ${plural(n, 'поставщик', 'поставщика', 'поставщиков')}`,
     waiting: 'Ждём первых результатов…',
   },
@@ -183,6 +184,7 @@ export const texts = {
     rating: (value: number, reviews: number, source: string) =>
       `${value.toFixed(1)} · ${reviews} ${plural(reviews, 'отзыв', 'отзыва', 'отзывов')} в ${source}`,
     registered: (year: number) => `в реестре с ${year} года`,
+    revenue: (amount: string, year: number) => `выручка ${amount} за ${year}`,
     likely: 'Ассортимент уточнить',
     likelyHint: 'Поставщик работает с этой группой товаров, но сам товар в источниках не назван',
     servesRegion: {
@@ -232,6 +234,7 @@ export const texts = {
     wrong_region: 'не работает в вашем регионе',
     company_inactive: 'компания не действует по данным реестра',
     established_company: 'в реестре больше трёх лет',
+    solid_revenue: 'выручка от 10 млн ₽ по отчётности',
     manufacturer: 'производитель',
     distributor: 'дистрибьютор или оптовик',
     has_phone: 'есть телефон',

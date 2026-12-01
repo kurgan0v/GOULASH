@@ -36,6 +36,8 @@ const (
 	pointsManufacturer  = 8
 	pointsDistributor   = 5
 	pointsEstablished   = 10
+	pointsRevenue       = 5
+	solidRevenueRUB     = 10_000_000
 	pointsInactive      = -60
 	pointsWellRated     = 5
 	establishedAfter    = 3 * 365 * 24 * time.Hour
@@ -68,6 +70,9 @@ func Score(c Card, now time.Time) Ranked {
 			add("company_inactive", pointsInactive)
 		case !c.Company.RegisteredAt.IsZero() && now.Sub(c.Company.RegisteredAt) >= establishedAfter:
 			add("established_company", pointsEstablished)
+		}
+		if c.Company.Status == Active && c.Company.RevenueRUB >= solidRevenueRUB {
+			add("solid_revenue", pointsRevenue)
 		}
 	}
 	switch c.Kind {

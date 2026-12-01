@@ -20,6 +20,7 @@ var AllowedHosts = []string{
 	"searchapi.api.cloud.yandex.net",
 	"api.apify.com",
 	"suggestions.dadata.ru",
+	"bo.nalog.gov.ru",
 }
 
 // ErrHostNotAllowed is returned for a request to a host outside AllowedHosts.

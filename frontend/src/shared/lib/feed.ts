@@ -1,4 +1,5 @@
 import type { SearchEvent } from '@/shared/api/client';
+import { formatRUB } from '@/shared/lib/money';
 import { texts } from '@/shared/texts';
 
 /** One event of the journal in words, with what it cost and how it went. */
@@ -51,8 +52,13 @@ export function describe(ev: SearchEvent): Line {
     case 'company': {
       const d = ev.data;
       const status = d.status === 'not_found' ? f.companyNotFound : texts.companyStatus[d.status];
+      const how = d.found_by === 'name' ? ` (${f.byName})` : '';
+      const revenue =
+        d.revenue_year > 0
+          ? `, ${texts.card.revenue(formatRUB(d.revenue_rub), d.revenue_year)}`
+          : '';
       return {
-        text: f.company(d.name, d.inn, status),
+        text: f.company(d.name, d.inn, status) + revenue + how,
         tone: d.status === 'active' ? 'ok' : 'warn',
       };
     }

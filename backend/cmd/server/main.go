@@ -18,6 +18,7 @@ import (
 	"goulash/internal/dadata"
 	"goulash/internal/fetch"
 	"goulash/internal/finder"
+	"goulash/internal/girbo"
 	"goulash/internal/httpapi"
 	"goulash/internal/llm"
 	"goulash/internal/storage"
@@ -57,15 +58,16 @@ func run(logger *slog.Logger) error {
 	}
 
 	f := &finder.Finder{
-		Maps:      apify.New(cfg.ApifyKey),
-		Search:    yandex.New(cfg.YandexKey, cfg.YandexFolder),
-		Pages:     fetch.New(),
-		Model:     llm.New(cfg.OpenRouterKey, cfg.Model),
-		Register:  dadata.New(cfg.DaDataKey),
-		Store:     db,
-		Logger:    logger,
-		Now:       time.Now,
-		RubPerUSD: cfg.RubPerUSD,
+		Maps:       apify.New(cfg.ApifyKey),
+		Search:     yandex.New(cfg.YandexKey, cfg.YandexFolder),
+		Pages:      fetch.New(),
+		Model:      llm.New(cfg.OpenRouterKey, cfg.Model),
+		Register:   dadata.New(cfg.DaDataKey),
+		Statements: girbo.New(),
+		Store:      db,
+		Logger:     logger,
+		Now:        time.Now,
+		RubPerUSD:  cfg.RubPerUSD,
 	}
 	// Searches get their own context: on shutdown the server first stops taking requests, then the searches are told to stop and recorded as interrupted.
 	searchCtx, stopSearches := context.WithCancel(context.WithoutCancel(ctx))

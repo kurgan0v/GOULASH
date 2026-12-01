@@ -63,3 +63,23 @@ suite('an event of an unknown kind', () => {
     ).toBeNull();
   });
 });
+
+suite('a company event', () => {
+  it('names the revenue and that the company was found by its name', () => {
+    const line = describe({
+      id: 3,
+      at,
+      kind: 'company',
+      data: {
+        name: 'Молочный двор',
+        inn: '7736207543',
+        status: 'active',
+        found_by: 'name',
+        revenue_rub: 75_897_000,
+        revenue_year: 2025,
+      },
+    });
+    expect(line.text).toContain('за 2025');
+    expect(line.text).toContain(texts.feed.byName);
+  });
+});

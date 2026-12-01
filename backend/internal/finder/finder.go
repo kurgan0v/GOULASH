@@ -15,6 +15,7 @@ import (
 
 	"goulash/internal/apify"
 	"goulash/internal/fetch"
+	"goulash/internal/girbo"
 	"goulash/internal/llm"
 	"goulash/internal/storage"
 	"goulash/internal/supplier"
@@ -45,6 +46,12 @@ type Model interface {
 // Register finds a company by its INN.
 type Register interface {
 	FindByINN(ctx context.Context, inn string) (*supplier.Company, error)
+	FindByName(ctx context.Context, name, city string) (*supplier.Company, error)
+}
+
+// Statements reads the revenue a company reported.
+type Statements interface {
+	RevenueOf(ctx context.Context, inn string) (*girbo.Revenue, error)
 }
 
 // Store records the progress, the journal and the outcome of a search.
@@ -89,14 +96,15 @@ const (
 
 // Finder runs searches.
 type Finder struct {
-	Maps     Maps
-	Search   WebSearch
-	Pages    Pages
-	Model    Model
-	Register Register
-	Store    Store
-	Logger   *slog.Logger
-	Now      func() time.Time
+	Maps       Maps
+	Search     WebSearch
+	Pages      Pages
+	Model      Model
+	Register   Register
+	Statements Statements
+	Store      Store
+	Logger     *slog.Logger
+	Now        func() time.Time
 	// RubPerUSD converts the price of the search engine, in roubles, into dollars.
 	RubPerUSD float64
 }
@@ -455,28 +463,52 @@ func (r *run) checkCompanies(ctx context.Context, cards []supplier.Card) {
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(registerParallel)
 	for i := range cards {
-		if cards[i].INN == "" {
-			continue
-		}
 		g.Go(func() error {
-			co, err := r.Register.FindByINN(gctx, cards[i].INN)
-			if err != nil {
-				r.log.Warn("checking a company", "err", err)
-				return nil
-			}
-			ev := companyEvent{Name: cards[i].Name, INN: cards[i].INN, Status: "not_found"}
-			if co != nil {
-				ev.Status = string(co.Status)
-				cards[i].Company = co
-				cards[i].Sources = append(cards[i].Sources, supplier.Source{
-					URL: "https://www.rusprofile.ru/search?query=" + cards[i].INN, Title: co.Name, Kind: supplier.Register,
-				})
-			}
-			r.journal.add(gctx, EventCompany, ev)
+			r.checkCompany(gctx, &cards[i])
 			return nil
 		})
 	}
 	_ = g.Wait()
+}
+
+// checkCompany finds the company of a card in the register by its INN, or by its name in the city when the sources gave no INN, and adds its revenue.
+func (r *run) checkCompany(ctx context.Context, c *supplier.Card) {
+	var (
+		co      *supplier.Company
+		err     error
+		foundBy = foundByINN
+	)
+	if c.INN != "" {
+		co, err = r.Register.FindByINN(ctx, c.INN)
+	} else {
+		foundBy = foundByName
+		co, err = r.Register.FindByName(ctx, c.Name, r.s.Region)
+		if co == nil && err == nil {
+			return
+		}
+	}
+	if err != nil {
+		r.log.Warn("checking a company", "err", err)
+		return
+	}
+	ev := companyEvent{Name: c.Name, INN: c.INN, Status: "not_found", FoundBy: foundBy}
+	if co != nil {
+		c.INN, ev.INN, ev.Status = co.INN, co.INN, string(co.Status)
+		if co.Status == supplier.Active {
+			rev, err := r.Statements.RevenueOf(ctx, co.INN)
+			if err != nil {
+				r.log.Warn("reading the revenue", "err", err)
+			} else if rev != nil {
+				co.RevenueRUB, co.RevenueYear = rev.RUB, rev.Year
+				ev.RevenueRUB, ev.RevenueYear = rev.RUB, rev.Year
+			}
+		}
+		c.Company = co
+		c.Sources = append(c.Sources, supplier.Source{
+			URL: "https://www.rusprofile.ru/search?query=" + co.INN, Title: co.Name, Kind: supplier.Register,
+		})
+	}
+	r.journal.add(ctx, EventCompany, ev)
 }
 
 // advise asks the model whom to contact first; without it the ranking still stands.

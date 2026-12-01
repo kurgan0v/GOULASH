@@ -244,6 +244,10 @@ export interface components {
       inn: string;
       /** @enum {string} */
       status: 'active' | 'liquidating' | 'liquidated' | 'bankrupt' | 'reorganizing' | 'not_found';
+      /** @enum {string} */
+      found_by: 'inn' | 'name';
+      revenue_rub: number;
+      revenue_year: number;
     };
     DoneEvent: {
       suppliers: number;
@@ -275,6 +279,7 @@ export interface components {
         | 'wrong_region'
         | 'company_inactive'
         | 'established_company'
+        | 'solid_revenue'
         | 'manufacturer'
         | 'distributor'
         | 'has_phone'
@@ -296,6 +301,12 @@ export interface components {
     };
     Company: {
       name: string;
+      inn: string;
+      /** @description The latest revenue the company reported, from the financial statements of the Federal Tax Service. */
+      revenue: null | {
+        rub: number;
+        year: number;
+      };
       /** @enum {string} */
       status: 'active' | 'liquidating' | 'liquidated' | 'bankrupt' | 'reorganizing';
       registered_at: null | string;

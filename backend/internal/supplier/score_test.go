@@ -39,6 +39,7 @@ func TestScoreRules(t *testing.T) {
 		{"manufacturer", Card{Kind: Manufacturer, Phones: contacts.Phones}, "manufacturer", pointsManufacturer},
 		{"importer", Card{Kind: Importer, Phones: contacts.Phones}, "distributor", pointsDistributor},
 		{"established", Card{Company: &Company{Status: Active, RegisteredAt: now.AddDate(-5, 0, 0)}, Phones: contacts.Phones}, "established_company", pointsEstablished},
+		{"revenue", Card{Company: &Company{Status: Active, RevenueRUB: 75_897_000}, Phones: contacts.Phones}, "solid_revenue", pointsRevenue},
 		{"liquidated", Card{Company: &Company{Status: Liquidated, RegisteredAt: now.AddDate(-5, 0, 0)}, Phones: contacts.Phones}, "company_inactive", pointsInactive},
 		{"well rated", Card{Rating: &Rating{Value: 4.8, Reviews: 40}, Phones: contacts.Phones}, "well_rated", pointsWellRated},
 	}

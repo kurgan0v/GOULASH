@@ -88,10 +88,19 @@ type candidateEvent struct {
 	CostUSD float64 `json:"cost_usd"`
 }
 
+// How a company was found in the register.
+const (
+	foundByINN  = "inn"
+	foundByName = "name"
+)
+
 type companyEvent struct {
-	Name   string `json:"name"`
-	INN    string `json:"inn"`
-	Status string `json:"status"`
+	Name        string `json:"name"`
+	INN         string `json:"inn"`
+	Status      string `json:"status"`
+	FoundBy     string `json:"found_by"`
+	RevenueRUB  int64  `json:"revenue_rub"`
+	RevenueYear int    `json:"revenue_year"`
 }
 
 type doneEvent struct {

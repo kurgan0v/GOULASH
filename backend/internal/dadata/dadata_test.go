@@ -58,3 +58,30 @@ func TestFindByINNFailsClosed(t *testing.T) {
 		t.Errorf("an unknown status was accepted: %+v, %v", co, err)
 	}
 }
+
+func suggest(name, inn, address string) string {
+	return `{"value":"` + name + `","data":{"inn":"` + inn + `","state":{"status":"ACTIVE"},"address":{"value":"` + address + `"}}}`
+}
+
+func TestFindByNameTakesOnlyAnUnambiguousMatch(t *testing.T) {
+	const kazan = "г Казань, ул Ершова, д 28А"
+	vamin := suggest(`ООО \"ПО \"ВАМИН ТАТАРСТАН\"`, "1660275719", kazan)
+	cases := []struct {
+		name, reply, want string
+	}{
+		{"one match", `{"suggestions":[` + vamin + `]}`, "1660275719"},
+		{"two matches", `{"suggestions":[` + vamin + `,` + suggest(`АО \"ВАМИН ТАТАРСТАН\"`, "1600000001", kazan) + `]}`, ""},
+		{"another city", `{"suggestions":[` + suggest(`ООО \"ВАМИН ТАТАРСТАН\"`, "1660275719", "г Москва") + `]}`, ""},
+		{"another name", `{"suggestions":[` + suggest(`ООО \"ВАМИН ТАТАРСТАН ПЛЮС\"`, "1660275719", kazan) + `]}`, ""},
+	}
+	for _, c := range cases {
+		co, err := client(t, c.reply).FindByName(t.Context(), "Вамин Татарстан, компания", "Казань")
+		got := ""
+		if co != nil {
+			got = co.INN
+		}
+		if err != nil || got != c.want {
+			t.Errorf("%s: INN %q, %v; want %q", c.name, got, err, c.want)
+		}
+	}
+}
