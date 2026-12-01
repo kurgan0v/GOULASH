@@ -9,8 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Event is one entry of the journal of a search. Ids grow within a search, so a reader resumes
-// after the last id it saw.
+// Event is one entry of the journal of a search.
 type Event struct {
 	ID   int64
 	At   time.Time

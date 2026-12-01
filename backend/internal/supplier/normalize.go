@@ -9,8 +9,7 @@ import (
 	"unicode"
 )
 
-// ValidINN reports whether s is a Russian taxpayer number with a correct check sum: 10 digits for
-// a company, 12 for an individual entrepreneur. A number a model made up almost never passes.
+// ValidINN reports whether s is a Russian taxpayer number with a correct check sum: 10 digits for a company, 12 for an individual entrepreneur.
 func ValidINN(s string) bool {
 	d, ok := digitsOnly(s)
 	if !ok {
@@ -46,9 +45,7 @@ func digitsOnly(s string) ([]int, bool) {
 	return out, len(out) > 0
 }
 
-// NormalizePhone brings a Russian phone number to the +7XXXXXXXXXX form. Numbers written as
-// 8 (XXX) XXX-XX-XX, +7 XXX XXX XX XX or 7XXXXXXXXXX are accepted; anything else, including
-// foreign and short numbers, is rejected, because the service cannot check them.
+// NormalizePhone brings a Russian phone number to the +7XXXXXXXXXX form.
 func NormalizePhone(s string) (string, bool) {
 	var b strings.Builder
 	for _, r := range s {
@@ -89,8 +86,7 @@ func PhonesIn(text string) map[string]bool {
 	return found
 }
 
-// NormalizeEmail returns the address in lower case when it is a plain address with a dotted
-// domain, and false otherwise.
+// NormalizeEmail returns the address in lower case when it is a plain address with a dotted domain, and false otherwise.
 func NormalizeEmail(s string) (string, bool) {
 	s = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(s), "mailto:")))
 	a, err := mail.ParseAddress(s)
@@ -104,9 +100,7 @@ func NormalizeEmail(s string) (string, bool) {
 	return s, true
 }
 
-// NormalizeURL returns an absolute http or https URL without credentials and fragment, adding
-// https:// to a bare host such as "example.ru". Anything else, javascript: and data: links
-// included, is rejected, so every link the service shows is safe to open.
+// NormalizeURL returns an absolute http or https URL without credentials and fragment, adding https:// to a bare host such as "example.ru".
 func NormalizeURL(s string) (string, bool) {
 	s = strings.TrimSpace(s)
 	if s == "" || strings.ContainsFunc(s, unicode.IsSpace) || strings.ContainsFunc(s, unicode.IsControl) {
@@ -124,8 +118,7 @@ func NormalizeURL(s string) (string, bool) {
 		net.ParseIP(host) != nil {
 		return "", false
 	}
-	// Built by hand rather than with u.String, which would percent-encode a Cyrillic host such as
-	// сыр-опт.рф into something no person recognises.
+	// Built by hand rather than with u.String, which would percent-encode a Cyrillic host such as сыр-опт.рф into something no person recognises.
 	out := u.Scheme + "://" + strings.ToLower(u.Host) + u.EscapedPath()
 	if u.RawQuery != "" {
 		out += "?" + u.RawQuery
@@ -133,8 +126,7 @@ func NormalizeURL(s string) (string, bool) {
 	return out, true
 }
 
-// Domain returns the host of a normalized URL without "www.", the key that joins what different
-// sources say about one supplier.
+// Domain returns the host of a normalized URL without "www.", the key that joins what different sources say about one supplier.
 func Domain(rawURL string) string {
 	u, err := url.Parse(rawURL)
 	if err != nil {

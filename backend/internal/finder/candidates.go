@@ -162,8 +162,7 @@ func sameCompany(a, b *candidate) bool {
 	return false
 }
 
-// merge adds what b knows to a. The name of a map listing wins over the title of a web page,
-// which is often a slogan.
+// merge adds what b knows to a.
 func merge(a, b *candidate) {
 	if a.name == "" || (a.titled && !b.titled && b.name != "") {
 		a.name, a.titled = cmpOr(b.name, a.name), b.titled

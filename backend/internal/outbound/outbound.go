@@ -1,10 +1,4 @@
-// Package outbound is the one way the service calls the outside world: the AI model, web search,
-// scrapers and the company register.
-//
-// A call can only reach a host on the allowlist, so an address that came from a web page or a
-// model can never make the service request it. A call has a deadline, retries a busy or failing
-// service with a growing pause, reads at most a bounded body, and its errors carry the HTTP status
-// but never the request, the key or the body of the answer, which may echo either.
+// Package outbound is the one way the service calls the outside world: the AI model, web search, scrapers and the company register.
 package outbound
 
 import (
@@ -20,8 +14,7 @@ import (
 	"time"
 )
 
-// AllowedHosts are the only hosts the service calls. Adding one is a decision about what leaves
-// the service, so a test pins this list.
+// AllowedHosts are the only hosts the service calls.
 var AllowedHosts = []string{
 	"openrouter.ai",
 	"searchapi.api.cloud.yandex.net",
@@ -32,8 +25,7 @@ var AllowedHosts = []string{
 // ErrHostNotAllowed is returned for a request to a host outside AllowedHosts.
 var ErrHostNotAllowed = errors.New("outbound: host is not on the allowlist")
 
-// MaxBody is the largest answer read from a service. A page of search results with the text of
-// the pages is about 1 MB; anything far larger is not an answer the service can use.
+// MaxBody is the largest answer read from a service.
 const MaxBody = 8 << 20
 
 // StatusError is a call that ended with an HTTP status other than 2xx.
@@ -46,8 +38,7 @@ func (e *StatusError) Error() string {
 	return fmt.Sprintf("%s answered HTTP %d", e.Service, e.Status)
 }
 
-// Retryable reports whether the status means the service is busy or failing for a while, so the
-// same request may succeed later.
+// Retryable reports whether the status means the service is busy or failing for a while, so the same request may succeed later.
 func (e *StatusError) Retryable() bool {
 	return e.Status == http.StatusTooManyRequests || e.Status == http.StatusRequestTimeout || e.Status >= 500
 }
@@ -91,9 +82,7 @@ func (g guard) RoundTrip(r *http.Request) (*http.Response, error) {
 	return g.next.RoundTrip(r)
 }
 
-// Do sends the request newRequest builds, retrying a busy or failing service, and returns the
-// body of a 2xx answer. newRequest is called for every attempt, because a request body can be
-// read only once.
+// Do sends the request newRequest builds, retrying a busy or failing service, and returns the body of a 2xx answer.
 func (c *Client) Do(ctx context.Context, newRequest func(ctx context.Context) (*http.Request, error)) ([]byte, error) {
 	pause := c.Pause
 	var last error
@@ -147,8 +136,7 @@ func (c *Client) once(ctx context.Context, newRequest func(ctx context.Context) 
 	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		// The *url.Error of net/http quotes the URL, which for some services carries the key in
-		// the query, so only the cause is kept.
+		// The *url.Error of net/http quotes the URL, which for some services carries the key in the query, so only the cause is kept.
 		if ue, ok := errors.AsType[*url.Error](err); ok {
 			err = ue.Err
 		}

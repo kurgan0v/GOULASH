@@ -8,11 +8,6 @@ import (
 const redacted = "[REDACTED]"
 
 // Secret is a sensitive value such as an API key or a URL that contains a password.
-//
-// Every print path shows a fixed mask instead of the value: fmt with any verb, encoding/json and
-// log/slog. The value is kept behind a pointer, so even fmt printing a struct that holds a Secret
-// in an unexported field, where fmt cannot call its methods, shows only an address. Reveal is the
-// only way to read the value; call it at the point of use and nowhere else.
 type Secret struct {
 	value *string
 }
@@ -36,8 +31,7 @@ func (s Secret) String() string { return redacted }
 // GoString returns the mask, so %#v does not print the value either.
 func (s Secret) GoString() string { return redacted }
 
-// Format prints the mask for every verb, including %x and %q, which would otherwise format the
-// underlying string.
+// Format prints the mask for every verb, including %x and %q, which would otherwise format the underlying string.
 func (s Secret) Format(f fmt.State, _ rune) {
 	_, _ = f.Write([]byte(redacted))
 }

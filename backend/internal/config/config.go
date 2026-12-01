@@ -1,8 +1,4 @@
 // Package config reads the service configuration from environment variables and validates it.
-//
-// Load returns every problem at once, each naming the variable and never its value, so that a
-// service with a broken configuration refuses to start with an error the operator can act on.
-// Keys and the database URL are held as Secret, which is masked on every print path.
 package config
 
 import (
@@ -56,8 +52,7 @@ type Config struct {
 	ApifyKey     Secret
 	DaDataKey    Secret
 
-	// TrustedProxies are the networks of the reverse proxies whose X-Forwarded-For names the
-	// client. Empty means the direct peer is always the client.
+	// TrustedProxies are the networks of the reverse proxies whose X-Forwarded-For names the client.
 	TrustedProxies []netip.Prefix
 	// CookieSecure marks the visitor cookie Secure; off only for plain-http local development.
 	CookieSecure bool

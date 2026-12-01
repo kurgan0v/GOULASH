@@ -38,8 +38,7 @@ type Search struct {
 	FinishedAt *time.Time
 }
 
-// Costs is what a search cost by service, in US dollars. The model's cost is what OpenRouter
-// charged; the maps and the web are estimated from the tariffs of Apify and Tavily.
+// Costs is what a search cost by service, in US dollars.
 type Costs struct {
 	ModelUSD float64 `json:"model_usd"`
 	MapsUSD  float64 `json:"maps_usd"`
@@ -78,11 +77,7 @@ func scanSearch(row pgx.Row) (Search, error) {
 	return s, nil
 }
 
-// StartOrJoin gives the visitor a search of category in region. A search of the same query key
-// that is running or finished after freshSince is joined, so a popular query is paid for once.
-// Otherwise admit is asked whether a new search may start, which is where the paid budget is
-// spent: its error is returned as is and nothing is stored. When it allows, a new running search
-// is created and started is true, and the caller must run it.
+// StartOrJoin gives the visitor a search of category in region.
 func (db *DB) StartOrJoin(ctx context.Context, v Visitor, queryKey, category, region string, freshSince time.Time,
 	admit func(context.Context) error) (s Search, started bool, err error) {
 	var refused error
@@ -184,8 +179,7 @@ func (db *DB) Fail(ctx context.Context, id, code string, costs Costs) error {
 	return nil
 }
 
-// FailInterrupted fails the searches a stopped process left running. Called at start, when no
-// search of this process runs yet.
+// FailInterrupted fails the searches a stopped process left running.
 func (db *DB) FailInterrupted(ctx context.Context) (int64, error) {
 	tag, err := db.pool.Exec(ctx, `UPDATE searches SET status = 'failed', stage = 'failed',
 		error_code = 'interrupted', finished_at = now() WHERE status = 'running'`)

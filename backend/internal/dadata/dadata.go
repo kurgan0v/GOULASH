@@ -1,5 +1,4 @@
-// Package dadata finds a company in the Russian register by its INN through DaData: whether it
-// still works, when it was registered and what it does.
+// Package dadata finds a company in the Russian register by its INN through DaData: whether it still works, when it was registered and what it does.
 package dadata
 
 import (
@@ -55,8 +54,7 @@ var statuses = map[string]supplier.CompanyStatus{
 	"REORGANIZING": supplier.Reorganized,
 }
 
-// FindByINN returns the head office of the company with the INN, or nil when the register has
-// none. A status the service does not know is an error rather than a guess.
+// FindByINN returns the head office of the company with the INN, or nil when the register has none.
 func (c *Client) FindByINN(ctx context.Context, inn string) (*supplier.Company, error) {
 	payload, err := json.Marshal(map[string]string{"query": inn, "branch_type": "MAIN"})
 	if err != nil {

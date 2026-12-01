@@ -111,8 +111,7 @@ func (db *DB) Save(ctx context.Context, v Visitor, supplierID string, status Sho
 	return s, nil
 }
 
-// Unsave takes a supplier off the visitor's shortlist; taking off one that is not there is not an
-// error.
+// Unsave takes a supplier off the visitor's shortlist; taking off one that is not there is not an error.
 func (db *DB) Unsave(ctx context.Context, v Visitor, supplierID string) error {
 	if _, err := db.pool.Exec(ctx, `DELETE FROM shortlist WHERE visitor = $1 AND supplier_id = $2`, v[:], supplierID); err != nil {
 		return fmt.Errorf("removing supplier %s from the shortlist: %w", supplierID, err)

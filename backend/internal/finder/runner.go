@@ -11,9 +11,7 @@ import (
 // SearchDeadline is the longest a search may run, waiting for its turn included.
 const SearchDeadline = 5 * time.Minute
 
-// Runner runs searches in the background, at most a fixed number at once, so that a burst of
-// searches queues instead of overloading the paid services. Searches waiting for their turn show
-// the stage they were created with.
+// Runner runs searches in the background, at most a fixed number at once, so that a burst of searches queues instead of overloading the paid services.
 type Runner struct {
 	finder *Finder
 	ctx    context.Context
@@ -40,8 +38,7 @@ func (r *Runner) Start(s storage.Search) {
 	})
 }
 
-// Wait waits for every started search to finish; cancel the context of the runner first to make
-// them stop.
+// Wait waits for every started search to finish; cancel the context of the runner first to make them stop.
 func (r *Runner) Wait() {
 	r.wg.Wait()
 }

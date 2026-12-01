@@ -65,9 +65,7 @@ func TestJSONDecodesTheAnswerAndSendsAStrictSchema(t *testing.T) {
 	if format["strict"] != true || format["name"] != "card" {
 		t.Errorf("response_format = %v", format)
 	}
-	// With require_parameters, OpenRouter routes only to providers that support every parameter
-	// sent, and the providers of Claude Haiku 5.5 take no temperature: sending one made every
-	// request fail with 404 "No endpoints found".
+	// With require_parameters, OpenRouter routes only to providers that support every parameter sent, and the providers of Claude Haiku 5.5 take no temperature: sending one made every request fail with 404 "No endpoints found".
 	if _, ok := sent["temperature"]; ok {
 		t.Error("the request sets temperature, which some providers do not support")
 	}

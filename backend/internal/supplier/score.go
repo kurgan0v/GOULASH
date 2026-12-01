@@ -19,8 +19,7 @@ type Ranked struct {
 	Reasons []Reason `json:"reasons"`
 }
 
-// The rules of the score, in the order the interface lists them. Each credits only what a source
-// shows; what no source says earns nothing, so a supplier with an empty card cannot rank high.
+// The rules of the score, in the order the interface lists them.
 const (
 	pointsConfirmed     = 10
 	pointsUnconfirmed   = -15
@@ -112,8 +111,7 @@ func Score(c Card, now time.Time) Ranked {
 	return Ranked{Card: c, Score: min(max(score, minScore), maxScore), Reasons: reasons}
 }
 
-// Rank scores the cards and orders them best first; equal scores keep the more complete card,
-// then the name, so that the order does not change between two looks at one search.
+// Rank scores the cards and orders them best first; equal scores keep the more complete card, then the name, so that the order does not change between two looks at one search.
 func Rank(cards []Card, now time.Time) []Ranked {
 	out := make([]Ranked, 0, len(cards))
 	for _, c := range cards {

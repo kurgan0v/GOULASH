@@ -1,6 +1,4 @@
-// Package apify runs scrapers of 2GIS and Yandex Maps on Apify and returns the organisations they
-// found. A run is paid per place, so every run is capped in places and in dollars, and a failed
-// run is not repeated.
+// Package apify runs scrapers of 2GIS and Yandex Maps on Apify and returns the organisations they found.
 package apify
 
 import (
@@ -23,8 +21,7 @@ const (
 	actorYandex = "dami_studio~yandex-maps-scraper"
 )
 
-// tariff is the price of an actor in the Apify Store: per run and per place returned. A sync run
-// does not report its cost, so the cost of a search is estimated from it.
+// tariff is the price of an actor in the Apify Store: per run and per place returned.
 type tariff struct{ start, place float64 }
 
 // The tariffs as of December 2026.
@@ -35,8 +32,7 @@ var (
 
 func (t tariff) estimate(places int) float64 { return t.start + t.place*float64(places) }
 
-// runTimeout is how long Apify may run an actor before giving up on it; the HTTP call waits a
-// little longer for the answer.
+// runTimeout is how long Apify may run an actor before giving up on it; the HTTP call waits a little longer for the answer.
 const runTimeout = 150 * time.Second
 
 // Client runs actors.

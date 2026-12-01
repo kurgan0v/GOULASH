@@ -14,8 +14,7 @@ import (
 	"goulash/internal/storage"
 )
 
-// cookieName holds a visitor's random value. The service keeps only its SHA-256, so the database
-// cannot be used to act as a visitor, and a value that was never issued is just a new visitor.
+// cookieName holds a visitor's random value.
 const (
 	cookieName   = "goulash_visitor"
 	cookieMaxAge = 365 * 24 * time.Hour
@@ -24,8 +23,7 @@ const (
 
 type visitorKey struct{}
 
-// withVisitor gives every request a visitor: the one of its cookie, or a new one whose cookie is
-// set on the answer.
+// withVisitor gives every request a visitor: the one of its cookie, or a new one whose cookie is set on the answer.
 func withVisitor(secure bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, ok := readValue(r)
@@ -64,9 +62,7 @@ func visitorOf(r *http.Request) storage.Visitor {
 	return v
 }
 
-// clientIP is the address of the client: the direct peer, unless the peer is a trusted proxy;
-// then the nearest address in X-Forwarded-For that is not a trusted proxy. Addresses a client
-// wrote into the header itself are never reached, because every proxy appends to its right end.
+// clientIP is the address of the client: the direct peer, unless the peer is a trusted proxy; then the nearest address in X-Forwarded-For that is not a trusted proxy.
 func clientIP(r *http.Request, trusted []netip.Prefix) netip.Addr {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -102,8 +98,7 @@ func isTrusted(a netip.Addr, trusted []netip.Prefix) bool {
 	return false
 }
 
-// ipKey is the key of an address in the rate limits: an IPv6 client controls a whole /64, so the
-// network counts, not the address.
+// ipKey is the key of an address in the rate limits: an IPv6 client controls a whole /64, so the network counts, not the address.
 func ipKey(a netip.Addr) string {
 	if a.Is6() {
 		p, _ := a.Prefix(64)

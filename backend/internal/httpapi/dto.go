@@ -7,9 +7,7 @@ import (
 	"goulash/internal/supplier"
 )
 
-// The JSON the API answers with. It is written out field by field rather than by serializing
-// the storage types, so that nothing internal reaches a browser by accident. api/openapi.yaml
-// describes the same shapes, and a test checks the answers against it.
+// The JSON the API answers with.
 
 type searchJSON struct {
 	ID         string           `json:"id"`

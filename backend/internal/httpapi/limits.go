@@ -11,15 +11,9 @@ import (
 	"goulash/internal/storage"
 )
 
-// The limits of the API. Each says what behaviour of a person its number leaves room for.
-//
-// A search that is already running or fresh costs nothing: it is only counted by searchRequests.
-// A new search pays for the maps, the web and the model, so it also counts against the visitor,
-// the address and the daily budget of the whole service. A visitor is only a cookie that a
-// script can drop, so the address and the budget are what actually cap the spending.
+// The limits of the API.
 var (
-	// Every API request per address: the interface polls a running search every 1.5 seconds and
-	// a person clicks through results; 300 a minute is far beyond both, a scraper is stopped.
+	// Every API request per address: the interface polls a running search every 1.5 seconds and a person clicks through results; 300 a minute is far beyond both, a scraper is stopped.
 	apiRequests = limit{name: "api:ip", count: 300, window: time.Minute}
 	// Searches asked for per address, new or not: a person refines a query a few times.
 	searchRequests = limit{name: "search:ip", count: 30, window: time.Hour}

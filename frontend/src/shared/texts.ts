@@ -1,7 +1,4 @@
-/**
- * Every text of the interface. Screens take their words from here, so the wording can be read
- * and corrected in one place.
- */
+/** Every text of the interface. */
 export const texts = {
   brand: 'Поиск поставщиков',
   brandNote: 'для food-бизнеса',

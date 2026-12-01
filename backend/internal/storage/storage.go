@@ -1,5 +1,4 @@
-// Package storage keeps searches, found suppliers, the shortlists of visitors and the counters of
-// the rate limits in PostgreSQL.
+// Package storage keeps searches, found suppliers, the shortlists of visitors and the counters of the rate limits in PostgreSQL.
 package storage
 
 import (
@@ -20,8 +19,7 @@ import (
 // ErrNotFound is a search or supplier that does not exist.
 var ErrNotFound = errors.New("storage: not found")
 
-// ErrInvalidURL means the database URL cannot be used. It carries no details on purpose: the
-// driver's parse errors quote the URL, which contains the password.
+// ErrInvalidURL means the database URL cannot be used.
 var ErrInvalidURL = errors.New("invalid database URL, want postgres://user:password@host:port/database")
 
 // session limits every connection, so that no failure turns into an endless wait.
@@ -40,8 +38,7 @@ type DB struct {
 	pool *pgxpool.Pool
 }
 
-// Open creates a pool of at most poolSize connections. It does not connect; the first use does.
-// The caller must call Close.
+// Open creates a pool of at most poolSize connections.
 func Open(databaseURL config.Secret, poolSize int32) (*DB, error) {
 	cfg, err := pgxpool.ParseConfig(databaseURL.Reveal())
 	if err != nil {
@@ -70,8 +67,7 @@ func (db *DB) Ping(ctx context.Context) error {
 	return nil
 }
 
-// Migrate applies the pending migrations. The service runs as one instance, so starts do not
-// race each other for the schema.
+// Migrate applies the pending migrations.
 func (db *DB) Migrate(ctx context.Context) error {
 	files, err := fs.Sub(embedded, "migrations")
 	if err != nil {

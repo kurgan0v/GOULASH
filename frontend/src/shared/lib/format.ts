@@ -7,11 +7,7 @@ export function formatPhone(phone: string): string {
   return m ? `+7 ${m[1]} ${m[2]}-${m[3]}-${m[4]}` : phone;
 }
 
-/**
- * Returns the URL when it is a plain http or https link, and null otherwise. Every link the
- * interface renders goes through it, so a javascript: or data: address that slipped into a card
- * can never become a clickable link.
- */
+/** Returns the URL when it is a plain http or https link, and null otherwise. */
 export function safeUrl(raw: string): string | null {
   try {
     const u = new URL(raw);

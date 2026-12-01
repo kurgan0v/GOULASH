@@ -1,10 +1,4 @@
 // Package storagetest gives the database tests a migrated PostgreSQL database of their own.
-//
-// The server comes from TEST_DATABASE_URL, a user that may create databases. A test binary
-// creates one database, migrates it, shares it between its tests and drops it when they end;
-// tests keep apart by using visitors and query keys of their own. Without the variable the
-// tests are skipped, and in CI they fail. DATABASE_URL is never read, so tests cannot reach the
-// data of a running service.
 package storagetest
 
 import (
@@ -27,10 +21,7 @@ const EnvURL = "TEST_DATABASE_URL"
 
 var shared *storage.DB
 
-// Run runs the tests of a package with a fresh database. A package with database tests calls it
-// from TestMain:
-//
-//	func TestMain(m *testing.M) { os.Exit(storagetest.Run(m)) }
+// Run runs the tests of a package with a fresh database.
 func Run(m *testing.M) int {
 	admin := os.Getenv(EnvURL)
 	if admin == "" {

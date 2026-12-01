@@ -1,5 +1,4 @@
-// Command server runs the supplier search service: the HTTP API, the searches in the background
-// and, when STATIC_DIR is set, the web interface.
+// Command server runs the supplier search service: the HTTP API, the searches in the background and, when STATIC_DIR is set, the web interface.
 package main
 
 import (
@@ -68,8 +67,7 @@ func run(logger *slog.Logger) error {
 		Now:       time.Now,
 		RubPerUSD: cfg.RubPerUSD,
 	}
-	// Searches get their own context: on shutdown the server first stops taking requests, then
-	// the searches are told to stop and recorded as interrupted.
+	// Searches get their own context: on shutdown the server first stops taking requests, then the searches are told to stop and recorded as interrupted.
 	searchCtx, stopSearches := context.WithCancel(context.WithoutCancel(ctx))
 	runner := finder.NewRunner(searchCtx, f, cfg.ParallelSearches)
 
@@ -114,8 +112,7 @@ func run(logger *slog.Logger) error {
 	return err
 }
 
-// start prepares the database: the schema, and the searches a previous process left running,
-// which nobody will finish now.
+// start prepares the database: the schema, and the searches a previous process left running, which nobody will finish now.
 func start(ctx context.Context, db *storage.DB, logger *slog.Logger) error {
 	ctx, cancel := context.WithTimeout(ctx, startTimeout)
 	defer cancel()

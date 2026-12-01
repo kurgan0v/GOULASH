@@ -19,10 +19,7 @@ export function append(feed: Feed, ev: SearchEvent): Feed {
   return { ...feed, events: [...feed.events, ev] };
 }
 
-/**
- * Follows the journal of a search. The stream replays it from the start, so a reloaded page gets
- * every step again; on a dropped connection the browser reconnects with Last-Event-ID itself.
- */
+/** Follows the journal of a search. */
 export function useSearchEvents(searchId: string): Feed {
   const qc = useQueryClient();
   const [feed, setFeed] = useState<Feed>({ events: [], ended: false });

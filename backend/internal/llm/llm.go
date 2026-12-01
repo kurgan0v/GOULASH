@@ -1,9 +1,4 @@
-// Package llm asks a language model through OpenRouter for an answer that must match a JSON
-// schema.
-//
-// The model only ever reads text and answers with data: it has no tools, so text from a web page
-// that tries to instruct it can at worst spoil the one answer, and the caller still checks every
-// value of that answer before using it.
+// Package llm asks a language model through OpenRouter for an answer that must match a JSON schema.
 package llm
 
 import (
@@ -21,8 +16,7 @@ import (
 
 const endpoint = "https://openrouter.ai/api/v1/chat/completions"
 
-// ErrBadAnswer is an answer of the model that cannot be used: cut off, empty, or not matching the
-// schema. It is not retried: the same prompt is likely to fail the same way.
+// ErrBadAnswer is an answer of the model that cannot be used: cut off, empty, or not matching the schema.
 var ErrBadAnswer = errors.New("llm: the model's answer does not match the schema")
 
 // Client calls one model.
@@ -43,8 +37,7 @@ type Request struct {
 	System, User string
 	// Name names the schema, as OpenRouter requires.
 	Name string
-	// Schema is a JSON schema with every property required and no additional properties, as
-	// strict structured outputs require.
+	// Schema is a JSON schema with every property required and no additional properties, as strict structured outputs require.
 	Schema json.RawMessage
 	// MaxTokens caps the answer.
 	MaxTokens int
@@ -98,8 +91,7 @@ type apiError struct {
 	Code int `json:"code"`
 }
 
-// JSON asks the model and decodes its answer into out, which must be a pointer to a struct whose
-// fields match the schema; an answer with fields the struct does not have is rejected.
+// JSON asks the model and decodes its answer into out, which must be a pointer to a struct whose fields match the schema; an answer with fields the struct does not have is rejected.
 func (c *Client) JSON(ctx context.Context, r Request, out any) (Usage, error) {
 	var b body
 	b.Model = c.model

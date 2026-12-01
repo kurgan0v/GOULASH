@@ -17,8 +17,7 @@ const (
 // Fit is an answer that the sources may not settle.
 type Fit string
 
-// The values of a Fit. Unknown is never credited: a supplier earns points only for what a source
-// shows.
+// The values of a Fit.
 const (
 	Yes     Fit = "yes"
 	No      Fit = "no"
@@ -36,8 +35,7 @@ const (
 	Likely CategoryFit = "likely"
 )
 
-// Card is everything the service collected about one supplier. Empty strings and slices mean
-// the sources did not say.
+// Card is everything the service collected about one supplier.
 type Card struct {
 	Name     string   `json:"name"`
 	Summary  string   `json:"summary"`
@@ -122,8 +120,7 @@ func (c Card) HasContacts() bool {
 	return len(c.Phones) > 0 || len(c.Emails) > 0
 }
 
-// Advice is the short answer of the model to "whom should I contact first", written from the
-// ranked cards of a search.
+// Advice is the short answer of the model to "whom should I contact first", written from the ranked cards of a search.
 type Advice struct {
 	Summary string `json:"summary"`
 	Picks   []Pick `json:"picks"`

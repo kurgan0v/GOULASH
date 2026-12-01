@@ -9,9 +9,7 @@ import (
 	"goulash/internal/storage"
 )
 
-// The kinds of the events a search writes to its journal. The interface shows them as a live
-// feed, and they tell afterwards why each candidate was kept or dropped. api/openapi.yaml
-// describes their data.
+// The kinds of the events a search writes to its journal.
 const (
 	EventStage     = "stage"
 	EventPlan      = "plan"
@@ -66,8 +64,7 @@ type triageEvent struct {
 }
 
 type mergedEvent struct {
-	// Found is how many entries the sources returned, Companies how many companies they are,
-	// Kept how many of them the search reads.
+	// Found is how many entries the sources returned, Companies how many companies they are, Kept how many of them the search reads.
 	Found     int `json:"found"`
 	Companies int `json:"companies"`
 	Kept      int `json:"kept"`
@@ -107,8 +104,7 @@ type failedEvent struct {
 	Costs storage.Costs `json:"costs"`
 }
 
-// journal writes the events of one search. A failure to write one is logged, not fatal: the
-// search itself matters more than its feed.
+// journal writes the events of one search.
 type journal struct {
 	store Store
 	id    string

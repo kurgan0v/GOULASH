@@ -77,10 +77,7 @@ function patchSearch(data: SearchData | undefined, supplierId: string, saved: Sa
   };
 }
 
-/**
- * Saves a supplier or changes its entry. The interface shows the change at once and takes it back
- * if the service refuses it.
- */
+/** Saves a supplier or changes its entry. */
 export function useSave() {
   const qc = useQueryClient();
   return useMutation({

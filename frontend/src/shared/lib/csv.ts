@@ -1,8 +1,4 @@
-/**
- * Builds a CSV file that Excel opens as UTF-8 with columns split by semicolons, the Russian
- * default. A cell that starts like a formula is prefixed with an apostrophe: supplier names and
- * notes come from web pages and from people, and a spreadsheet must not run them.
- */
+/** Builds a CSV file that Excel opens as UTF-8 with columns split by semicolons, the Russian default. */
 export function toCSV(rows: readonly (readonly string[])[]): string {
   return '﻿' + rows.map((row) => row.map(cell).join(';')).join('\r\n') + '\r\n';
 }

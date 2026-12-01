@@ -14,9 +14,7 @@ type Counter struct {
 	RetryAfter time.Duration
 }
 
-// Hit counts one event for key in a fixed window on the database clock: the first hit after the
-// window has passed starts a new one that ends window later. The counters survive restarts, so
-// restarting the service does not reset the daily budget of the paid services.
+// Hit counts one event for key in a fixed window on the database clock: the first hit after the window has passed starts a new one that ends window later.
 func (db *DB) Hit(ctx context.Context, key string, window time.Duration) (Counter, error) {
 	var (
 		c    Counter

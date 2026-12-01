@@ -13,13 +13,10 @@ const (
 	maxRegion   = 80
 )
 
-// allowedPunctuation is what a product or place name may contain besides letters, digits and
-// spaces: "сыр 45%", "упаковка (крафт)", "Санкт-Петербург", "мука в/с", "кофе «арабика»".
+// allowedPunctuation is what a product or place name may contain besides letters, digits and spaces: "сыр 45%", "упаковка (крафт)", "Санкт-Петербург", "мука в/с", "кофе «арабика»".
 const allowedPunctuation = `.,-–()/&«»"'№+%:`
 
-// cleanField folds the whitespace of s and checks it is a plausible name of length within
-// [minField, max] that contains a letter. The fields go into search queries and into the
-// model's prompt, so markup and control characters are refused rather than escaped.
+// cleanField folds the whitespace of s and checks it is a plausible name of length within [minField, max] that contains a letter.
 func cleanField(s string, max int) (string, bool) {
 	s = strings.Join(strings.Fields(s), " ")
 	n := utf8.RuneCountInString(s)

@@ -1,9 +1,4 @@
-// Package httpapi is the HTTP API of the service and, when configured, the server of its built
-// web interface.
-//
-// The API is meant to be called from the same origin only: cross-origin requests that change
-// something are refused, so another site cannot spend a visitor's searches or edit their notes.
-// Every answer is JSON; an error is {"error": "<code>"} and never carries internal details.
+// Package httpapi is the HTTP API of the service and, when configured, the server of its built web interface.
 package httpapi
 
 import (
@@ -113,9 +108,7 @@ func New(o Options) *Server {
 // ServeHTTP implements http.Handler.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.ServeHTTP(w, r) }
 
-// crossOrigin refuses requests from other sites that change something. Browsers say where a
-// request comes from in Sec-Fetch-Site and Origin; a request without either is not from a
-// browser and has no visitor's cookie to abuse.
+// crossOrigin refuses requests from other sites that change something.
 func (s *Server) crossOrigin(next http.Handler) http.Handler {
 	protection := http.NewCrossOriginProtection()
 	protection.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -134,9 +127,7 @@ func (s *Server) limitAPI(next http.Handler) http.Handler {
 	})
 }
 
-// securityHeaders forbid framing, sniffing and leaking addresses; the page may run only its own
-// scripts and talk only to its own origin. Inline styles are allowed because the interface
-// library sets them.
+// securityHeaders forbid framing, sniffing and leaking addresses; the page may run only its own scripts and talk only to its own origin.
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
@@ -167,8 +158,7 @@ func (w *statusWriter) WriteHeader(status int) {
 // Unwrap lets http.ResponseController reach the flusher and deadlines of the connection.
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-// logRequests logs the API requests: method, path, status and time. Query strings and cookies are
-// never logged.
+// logRequests logs the API requests: method, path, status and time.
 func (s *Server) logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
@@ -228,9 +218,7 @@ func writeError(w http.ResponseWriter, status int, code string) {
 	writeJSON(w, status, map[string]string{"error": code})
 }
 
-// staticFiles serves the built interface. A path that is not a file is a page of the interface,
-// which routes in the browser, so it gets index.html. Hashed assets are cached for a year;
-// index.html is checked every time so a release is picked up at once.
+// staticFiles serves the built interface.
 func staticFiles(dir string) http.Handler {
 	files := http.FileServer(http.Dir(dir))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
