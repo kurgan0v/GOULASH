@@ -41,6 +41,13 @@ func (e *errLimited) Error() string { return "rate limit " + e.rule }
 // errBudget is the daily budget of new searches spent.
 var errBudget = errors.New("the daily search budget is spent")
 
+// hitFunc adapts a storage.HitFunc to a hitter.
+type hitFunc storage.HitFunc
+
+func (f hitFunc) Hit(ctx context.Context, key string, window time.Duration) (storage.Counter, error) {
+	return f(ctx, key, window)
+}
+
 // hitter counts events in the database, where the counters survive a restart.
 type hitter interface {
 	Hit(ctx context.Context, key string, window time.Duration) (storage.Counter, error)

@@ -19,6 +19,9 @@ const (
 	shortlistSize = 200
 )
 
+// startTimeout bounds starting a search, so no request can hold a database connection for long.
+const startTimeout = 10 * time.Second
+
 var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
@@ -57,14 +60,15 @@ func (s *Server) startSearch(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	admit := func(ctx context.Context) error {
-		if err := check(ctx, s.store, paidPerVisitor, visitorSubject(v)); err != nil {
+	admit := func(ctx context.Context, hit storage.HitFunc) error {
+		h := hitFunc(hit)
+		if err := check(ctx, h, paidPerVisitor, visitorSubject(v)); err != nil {
 			return err
 		}
-		if err := check(ctx, s.store, paidPerIP, ip); err != nil {
+		if err := check(ctx, h, paidPerIP, ip); err != nil {
 			return err
 		}
-		if err := check(ctx, s.store, s.daily, "all"); err != nil {
+		if err := check(ctx, h, s.daily, "all"); err != nil {
 			if _, over := errors.AsType[*errLimited](err); over {
 				return errBudget
 			}
@@ -72,7 +76,9 @@ func (s *Server) startSearch(w http.ResponseWriter, r *http.Request) {
 		}
 		return nil
 	}
-	search, started, err := s.store.StartOrJoin(r.Context(), v, queryKey(category, region), category, region,
+	ctx, cancel := context.WithTimeout(r.Context(), startTimeout)
+	defer cancel()
+	search, started, err := s.store.StartOrJoin(ctx, v, queryKey(category, region), category, region,
 		s.now().Add(-freshFor), admit)
 	if err != nil {
 		s.fail(w, r, err)

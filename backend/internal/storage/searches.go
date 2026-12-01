@@ -84,7 +84,7 @@ func scanSearch(row pgx.Row) (Search, error) {
 
 // StartOrJoin gives the visitor a search of category in region.
 func (db *DB) StartOrJoin(ctx context.Context, v Visitor, queryKey, category, region string, freshSince time.Time,
-	admit func(context.Context) error) (s Search, started bool, err error) {
+	admit func(context.Context, HitFunc) error) (s Search, started bool, err error) {
 	var refused error
 	err = pgx.BeginTxFunc(ctx, db.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		// Two visitors asking the same thing at once must not both pay for it.
@@ -96,7 +96,11 @@ func (db *DB) StartOrJoin(ctx context.Context, v Visitor, queryKey, category, re
 			ORDER BY s.created_at DESC LIMIT 1`, queryKey, freshSince))
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
-			if refused = admit(ctx); refused != nil {
+			// The counters are hit inside this transaction: a second connection from the pool could deadlock it once every connection holds such a transaction.
+			inTx := func(ctx context.Context, key string, window time.Duration) (Counter, error) {
+				return hit(ctx, tx, key, window)
+			}
+			if refused = admit(ctx, inTx); refused != nil {
 				return refused
 			}
 			started = true

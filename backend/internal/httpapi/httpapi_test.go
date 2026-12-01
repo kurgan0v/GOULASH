@@ -50,6 +50,15 @@ func (s isolated) Hit(ctx context.Context, key string, window time.Duration) (st
 	return s.DB.Hit(ctx, s.prefix+key, window)
 }
 
+func (s isolated) StartOrJoin(ctx context.Context, v storage.Visitor, queryKey, category, region string, freshSince time.Time,
+	admit func(context.Context, storage.HitFunc) error) (storage.Search, bool, error) {
+	return s.DB.StartOrJoin(ctx, v, queryKey, category, region, freshSince, func(ctx context.Context, hit storage.HitFunc) error {
+		return admit(ctx, func(ctx context.Context, key string, window time.Duration) (storage.Counter, error) {
+			return hit(ctx, s.prefix+key, window)
+		})
+	})
+}
+
 type env struct {
 	t      *testing.T
 	srv    *Server

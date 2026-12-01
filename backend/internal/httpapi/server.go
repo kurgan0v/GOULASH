@@ -25,7 +25,7 @@ type Store interface {
 	hitter
 	Ping(ctx context.Context) error
 	StartOrJoin(ctx context.Context, v storage.Visitor, queryKey, category, region string, freshSince time.Time,
-		admit func(context.Context) error) (storage.Search, bool, error)
+		admit func(context.Context, storage.HitFunc) error) (storage.Search, bool, error)
 	GetSearch(ctx context.Context, id string) (storage.Search, error)
 	History(ctx context.Context, v storage.Visitor, limit int) ([]storage.Search, error)
 	Suppliers(ctx context.Context, v storage.Visitor, searchID string) ([]storage.Supplier, error)

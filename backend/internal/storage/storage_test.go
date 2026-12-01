@@ -3,6 +3,7 @@ package storage_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"sync"
 	"testing"
@@ -15,7 +16,7 @@ import (
 
 func TestMain(m *testing.M) { os.Exit(storagetest.Run(m)) }
 
-func allow(context.Context) error { return nil }
+func allow(context.Context, storage.HitFunc) error { return nil }
 
 func TestStartOrJoinPaysForAQueryOnce(t *testing.T) {
 	db := storagetest.DB(t)
@@ -127,7 +128,7 @@ func TestStartOrJoinAsksAdmitOnlyForANewSearch(t *testing.T) {
 	db := storagetest.DB(t)
 	key := storagetest.UniqueKey(t)
 	errBudget := errors.New("budget")
-	refuse := func(context.Context) error { return errBudget }
+	refuse := func(context.Context, storage.HitFunc) error { return errBudget }
 	if _, _, err := db.StartOrJoin(t.Context(), storagetest.NewVisitor(t), key, "сыр", "Казань", time.Now().Add(-time.Hour), refuse); !errors.Is(err, errBudget) {
 		t.Fatalf("err = %v, want the refusal", err)
 	}
@@ -218,5 +219,32 @@ func TestFinishStoresTheCostsByService(t *testing.T) {
 	got, err := db.GetSearch(t.Context(), s.ID)
 	if err != nil || got.Costs != costs {
 		t.Errorf("costs %+v, %v", got.Costs, err)
+	}
+}
+
+func TestManyNewSearchesAtOnceDoNotExhaustThePool(t *testing.T) {
+	db := storagetest.DB(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	// More searches than the test pool has connections, each counting a limit while it decides.
+	const searches = 24
+	var wg sync.WaitGroup
+	errs := make(chan error, searches)
+	for i := range searches {
+		wg.Go(func() {
+			admit := func(ctx context.Context, hit storage.HitFunc) error {
+				_, err := hit(ctx, fmt.Sprintf("%s:%d", storagetest.UniqueKey(t), i), time.Hour)
+				return err
+			}
+			_, _, err := db.StartOrJoin(ctx, storagetest.NewVisitor(t), storagetest.UniqueKey(t), "сыр", "Казань", time.Now(), admit)
+			errs <- err
+		})
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("a search failed: %v", err)
+		}
 	}
 }
