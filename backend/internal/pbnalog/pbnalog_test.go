@@ -32,13 +32,13 @@ var query = Query{OKVED: []string{"10.51", "46.33"}, Region: "16", City: "160000
 func TestSearchPollsUntilReady(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c := client(func(form string, n int32) string {
-			switch {
-			case n == 1:
+			switch n {
+			case 1:
 				if !strings.Contains(form, "okvedUlExt=10.51%2C46.33") || !strings.Contains(form, "cityUlExt=1600000100000") || !strings.Contains(form, "revenueUlExt=10000000%3B10000001") {
 					t.Errorf("form %s", form)
 				}
 				return `{"id":"abc","captchaRequired":false}`
-			case n == 2:
+			case 2:
 				return `null`
 			default:
 				return `{"ul":{"data":[{"inn":"1655409942","namec":"ООО \"АГАТ\"","okved2":"46.33.1","sulst_ex":"10"},{"inn":"1","namec":"ЗАКРЫТА","sulst_ex":"101"}],"rowCount":2}}`
