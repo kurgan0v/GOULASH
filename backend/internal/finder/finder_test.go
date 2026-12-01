@@ -425,3 +425,17 @@ func TestRunUsesTheRegisterOfTheRegion(t *testing.T) {
 		t.Errorf("registry %+v, want the two unmatched companies, the largest first", store.registry)
 	}
 }
+
+func TestAnINNOfAnotherCompanyBringsNoRegisterData(t *testing.T) {
+	maps, web, model := goodSources()
+	f, store := newFinder(maps, web, model)
+	r := &run{Finder: f, s: search, log: f.Logger, journal: journal{store: store, id: search.ID, log: f.Logger}, spent: &costs{}}
+	card := supplier.Card{Name: "Молочный двор", INN: goodINN}
+	r.checkCompany(t.Context(), &card)
+	if card.Company != nil {
+		t.Errorf("the register data of %q was attached to %q", "ООО Сыроварня", card.Name)
+	}
+	if ev := store.of(EventCompany); len(ev) != 1 || ev[0].(companyEvent).Status != statusNameMismatch {
+		t.Errorf("company events %v", ev)
+	}
+}

@@ -60,7 +60,12 @@ export function describe(ev: SearchEvent): Line {
     }
     case 'company': {
       const d = ev.data;
-      const status = d.status === 'not_found' ? f.companyNotFound : texts.companyStatus[d.status];
+      const status =
+        d.status === 'not_found'
+          ? f.companyNotFound
+          : d.status === 'name_mismatch'
+            ? f.nameMismatch
+            : texts.companyStatus[d.status];
       const how = d.found_by === 'name' ? ` (${f.byName})` : '';
       const revenue =
         d.revenue_year > 0

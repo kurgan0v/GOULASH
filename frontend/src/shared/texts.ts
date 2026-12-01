@@ -121,6 +121,7 @@ export const texts = {
     company: (name: string, inn: string, status: string) => `${name}, ИНН ${inn}: ${status}`,
     companyNotFound: 'нет в реестре',
     byName: 'найдена по названию',
+    nameMismatch: 'в реестре компания с другим названием, данные не учтены',
     okved: (codes: string[]) => `Коды ОКВЭД для реестра: ${codes.join(', ')}`,
     registry: (found: number) =>
       `Реестр ФНС: ${found} ${plural(found, 'действующая компания', 'действующие компании', 'действующих компаний')} с этими кодами`,

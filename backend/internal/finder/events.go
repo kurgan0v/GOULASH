@@ -102,6 +102,8 @@ type candidateEvent struct {
 const (
 	foundByINN  = "inn"
 	foundByName = "name"
+	// statusNameMismatch is an INN whose company in the register has another name than the card.
+	statusNameMismatch = "name_mismatch"
 )
 
 type companyEvent struct {

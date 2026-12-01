@@ -511,6 +511,12 @@ func (r *run) checkCompany(ctx context.Context, c *supplier.Card) {
 		return
 	}
 	ev := companyEvent{Name: c.Name, INN: c.INN, Status: "not_found", FoundBy: foundBy}
+	// An INN written on a page may belong to another company; its register data is attached only when the names agree.
+	if co != nil && !supplier.SameCompany(c.Name, co.Name) {
+		ev.Status = statusNameMismatch
+		r.journal.add(ctx, EventCompany, ev)
+		return
+	}
 	if co != nil {
 		c.INN, ev.INN, ev.Status = co.INN, co.INN, string(co.Status)
 		if co.Status == supplier.Active {

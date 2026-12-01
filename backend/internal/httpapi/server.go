@@ -78,7 +78,7 @@ func New(o Options) *Server {
 	}
 	s := &Server{
 		store: o.Store, runner: o.Runner, logger: o.Logger, trusted: o.TrustedProxies, now: now,
-		api: newMemoryLimiter(apiRequests, now), streams: newStreamLimiter(streamsPerIP),
+		api: newMemoryLimiter(apiRequests, now), streams: newStreamLimiter(streamsPerIP, streamsTotal),
 	}
 	s.daily = paidDaily
 	s.daily.count = o.DailySearchBudget

@@ -18,29 +18,33 @@ const (
 	streamHeartbeat = 15 * time.Second
 	streamMaxAge    = 6 * time.Minute
 	streamsPerIP    = 3
+	streamsTotal    = 200
 	eventsPage      = 200
 	streamRetryMS   = 2000
 )
 
-// streamLimiter caps the open streams of one address.
+// streamLimiter caps the open streams of one address and of the whole service.
 type streamLimiter struct {
-	mu   sync.Mutex
-	open map[string]int
-	max  int
+	mu    sync.Mutex
+	open  map[string]int
+	total int
+	max   int
+	limit int
 }
 
-func newStreamLimiter(max int) *streamLimiter {
-	return &streamLimiter{open: map[string]int{}, max: max}
+func newStreamLimiter(perKey, total int) *streamLimiter {
+	return &streamLimiter{open: map[string]int{}, max: perKey, limit: total}
 }
 
 // acquire takes a stream slot of the address, false when all are taken.
 func (l *streamLimiter) acquire(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.open[key] >= l.max {
+	if l.open[key] >= l.max || l.total >= l.limit {
 		return false
 	}
 	l.open[key]++
+	l.total++
 	return true
 }
 
@@ -48,6 +52,7 @@ func (l *streamLimiter) acquire(key string) bool {
 func (l *streamLimiter) release(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.total--
 	if l.open[key]--; l.open[key] <= 0 {
 		delete(l.open, key)
 	}

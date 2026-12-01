@@ -98,10 +98,10 @@ func isTrusted(a netip.Addr, trusted []netip.Prefix) bool {
 	return false
 }
 
-// ipKey is the key of an address in the rate limits: an IPv6 client controls a whole /64, so the network counts, not the address.
+// ipKey is the key of an address in the rate limits: an IPv6 customer usually holds a whole /48, so the network counts, not the address.
 func ipKey(a netip.Addr) string {
 	if a.Is6() {
-		p, _ := a.Prefix(64)
+		p, _ := a.Prefix(48)
 		return p.String()
 	}
 	return a.String()

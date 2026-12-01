@@ -17,3 +17,16 @@ func TestCompanyNameMatchesTheMapAndTheRegister(t *testing.T) {
 		t.Error("different companies match")
 	}
 }
+
+func TestSameCompany(t *testing.T) {
+	for _, p := range [][2]string{{"Сыроварня Казань", `ООО "СЫРОВАРНЯ"`}, {"Вамин Татарстан, компания", `ООО "ПО "ВАМИН ТАТАРСТАН"`}} {
+		if !SameCompany(p[0], p[1]) {
+			t.Errorf("%q and %q do not match", p[0], p[1])
+		}
+	}
+	for _, p := range [][2]string{{"Сыроварня у дома", `ПАО "СБЕРБАНК"`}, {"Сыр", `ООО "СЫРНЫЙ ДВОР"`}, {"", "ООО"}} {
+		if SameCompany(p[0], p[1]) {
+			t.Errorf("%q and %q match", p[0], p[1])
+		}
+	}
+}

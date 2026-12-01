@@ -265,7 +265,14 @@ export interface components {
       name: string;
       inn: string;
       /** @enum {string} */
-      status: 'active' | 'liquidating' | 'liquidated' | 'bankrupt' | 'reorganizing' | 'not_found';
+      status:
+        | 'active'
+        | 'liquidating'
+        | 'liquidated'
+        | 'bankrupt'
+        | 'reorganizing'
+        | 'not_found'
+        | 'name_mismatch';
       /** @enum {string} */
       found_by: 'inn' | 'name';
       revenue_rub: number;

@@ -181,10 +181,14 @@ func TestStreamsAreLimitedPerAddress(t *testing.T) {
 }
 
 func TestStreamLimiterGivesSlotsBack(t *testing.T) {
-	l := newStreamLimiter(1)
+	l := newStreamLimiter(1, 2)
 	if !l.acquire("a") || l.acquire("a") {
 		t.Fatal("the limit is not kept")
 	}
+	if !l.acquire("b") || l.acquire("c") {
+		t.Fatal("the total limit is not kept")
+	}
+	l.release("b")
 	l.release("a")
 	if !l.acquire("a") || len(l.open) != 1 {
 		t.Error("a released slot was not given back")

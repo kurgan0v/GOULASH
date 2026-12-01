@@ -25,3 +25,18 @@ func CompanyName(s string) string {
 	}
 	return strings.Join(words, " ")
 }
+
+// SameCompany reports whether two names plausibly name one company: equal once reduced, or one containing the other as whole words.
+func SameCompany(a, b string) bool {
+	x, y := CompanyName(a), CompanyName(b)
+	if x == "" || y == "" {
+		return false
+	}
+	if x == y {
+		return true
+	}
+	if len([]rune(x)) < 4 || len([]rune(y)) < 4 {
+		return false
+	}
+	return strings.Contains(" "+x+" ", " "+y+" ") || strings.Contains(" "+y+" ", " "+x+" ")
+}

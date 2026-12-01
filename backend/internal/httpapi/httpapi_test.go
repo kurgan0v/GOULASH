@@ -350,7 +350,7 @@ func TestClientIP(t *testing.T) {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
 	}
-	if got := ipKey(netip.MustParseAddr("2001:db8::1")); got != "2001:db8::/64" {
+	if got := ipKey(netip.MustParseAddr("2001:db8:1:2::1")); got != "2001:db8:1::/48" {
 		t.Errorf("IPv6 key %s", got)
 	}
 }

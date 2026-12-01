@@ -332,7 +332,7 @@ components:
       properties:
         name: { type: string }
         inn: { type: string }
-        status: { type: string, enum: [active, liquidating, liquidated, bankrupt, reorganizing, not_found] }
+        status: { type: string, enum: [active, liquidating, liquidated, bankrupt, reorganizing, not_found, name_mismatch] }
         found_by: { type: string, enum: [inn, name] }
         revenue_rub: { type: integer }
         revenue_year: { type: integer }
