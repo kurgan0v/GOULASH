@@ -84,6 +84,25 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/Supplier" }
         default: { $ref: "#/components/responses/Error" }
+  /searches/{id}/events:
+    get:
+      operationId: streamSearchEvents
+      summary: The journal of a search as server-sent events; ends with an "end" event after the search.
+      description: |
+        Every message has the event id in `id:` and a SearchEvent in `data:`. A page that reloads or
+        reconnects resumes with `?after=<last id>` or the Last-Event-ID header and gets every event
+        after it once. When the search has finished and all its events are sent, an `event: end`
+        message closes the stream.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: after, in: query, required: false, schema: { type: integer, minimum: 0 } }
+      responses:
+        "200":
+          description: The stream.
+          content:
+            text/event-stream:
+              schema: { $ref: "#/components/schemas/SearchEvent" }
+        default: { $ref: "#/components/responses/Error" }
   /shortlist:
     get:
       operationId: listShortlist
@@ -154,7 +173,8 @@ components:
             not_found, cross_origin, rate_limited, daily_budget_exhausted, internal]
     Search:
       type: object
-      required: [id, category, region, status, stage, found, checked, error_code, advice, created_at, finished_at]
+      additionalProperties: false
+      required: [id, category, region, status, stage, found, checked, error_code, advice, costs, created_at, finished_at]
       properties:
         id: { type: string, format: uuid }
         category: { type: string }
@@ -174,11 +194,113 @@ components:
           oneOf:
             - type: "null"
             - $ref: "#/components/schemas/Advice"
+        costs: { $ref: "#/components/schemas/Costs" }
         created_at: { type: string, format: date-time }
         finished_at:
           oneOf:
             - type: "null"
             - { type: string, format: date-time }
+    Costs:
+      type: object
+      description: What a search cost in US dollars; the model exactly, the maps and the web by tariff.
+      additionalProperties: false
+      required: [model_usd, maps_usd, web_usd, total_usd]
+      properties:
+        model_usd: { type: number, minimum: 0 }
+        maps_usd: { type: number, minimum: 0 }
+        web_usd: { type: number, minimum: 0 }
+        total_usd: { type: number, minimum: 0 }
+    SearchEvent:
+      type: object
+      additionalProperties: false
+      required: [id, kind, at, data]
+      properties:
+        id: { type: integer, minimum: 1 }
+        at: { type: string, format: date-time }
+        kind: { type: string, enum: [stage, source, merged, sites, candidate, company, done, failed] }
+        data:
+          oneOf:
+            - $ref: "#/components/schemas/StageEvent"
+            - $ref: "#/components/schemas/SourceEvent"
+            - $ref: "#/components/schemas/MergedEvent"
+            - $ref: "#/components/schemas/SitesEvent"
+            - $ref: "#/components/schemas/CandidateEvent"
+            - $ref: "#/components/schemas/CompanyEvent"
+            - $ref: "#/components/schemas/DoneEvent"
+            - $ref: "#/components/schemas/FailedEvent"
+    StageEvent:
+      type: object
+      additionalProperties: false
+      required: [stage]
+      properties:
+        stage: { type: string, enum: [discovering, reading_sites, analyzing, checking_companies, ranking] }
+    SourceEvent:
+      type: object
+      additionalProperties: false
+      required: [source, found, failed, cost_usd]
+      properties:
+        source: { type: string, enum: [2gis, yandex_maps, web] }
+        found: { type: integer }
+        failed: { type: boolean }
+        cost_usd: { type: number }
+    MergedEvent:
+      type: object
+      additionalProperties: false
+      required: [found, companies, kept]
+      properties:
+        found: { type: integer }
+        companies: { type: integer }
+        kept: { type: integer }
+    SitesEvent:
+      type: object
+      additionalProperties: false
+      required: [requested, read, cost_usd]
+      properties:
+        requested: { type: integer }
+        read: { type: integer }
+        cost_usd: { type: number }
+    CandidateEvent:
+      type: object
+      additionalProperties: false
+      required: [name, website, sources, pages, verdict, reason, cost_usd]
+      properties:
+        name: { type: string }
+        website: { type: string }
+        sources: { type: array, items: { type: string, enum: [web, 2gis, yandex_maps, register] } }
+        pages: { type: integer }
+        verdict: { type: string, enum: [kept, dropped, failed] }
+        reason: { type: string }
+        cost_usd: { type: number }
+    CompanyEvent:
+      type: object
+      additionalProperties: false
+      required: [name, inn, status]
+      properties:
+        name: { type: string }
+        inn: { type: string }
+        status: { type: string, enum: [active, liquidating, liquidated, bankrupt, reorganizing, not_found] }
+    DoneEvent:
+      type: object
+      additionalProperties: false
+      required: [suppliers, costs]
+      properties:
+        suppliers: { type: integer }
+        costs: { $ref: "#/components/schemas/EventCosts" }
+    FailedEvent:
+      type: object
+      additionalProperties: false
+      required: [code, costs]
+      properties:
+        code: { type: string, enum: [sources_unavailable, analysis_failed, timeout, interrupted, internal] }
+        costs: { $ref: "#/components/schemas/EventCosts" }
+    EventCosts:
+      type: object
+      additionalProperties: false
+      required: [model_usd, maps_usd, web_usd]
+      properties:
+        model_usd: { type: number }
+        maps_usd: { type: number }
+        web_usd: { type: number }
     Advice:
       type: object
       required: [summary, picks]

@@ -25,11 +25,13 @@ type fakeMaps struct {
 	err         error
 }
 
-func (m fakeMaps) Search2GIS(context.Context, apify.Search) ([]apify.Place, error) {
-	return m.gis, m.err
+const placeCost = 0.01
+
+func (m fakeMaps) Search2GIS(context.Context, apify.Search) ([]apify.Place, float64, error) {
+	return m.gis, placeCost, m.err
 }
-func (m fakeMaps) SearchYandex(context.Context, apify.Search) ([]apify.Place, error) {
-	return m.yandex, m.err
+func (m fakeMaps) SearchYandex(context.Context, apify.Search) ([]apify.Place, float64, error) {
+	return m.yandex, placeCost, m.err
 }
 
 type fakeWeb struct {
@@ -38,17 +40,17 @@ type fakeWeb struct {
 	err     error
 }
 
-func (w fakeWeb) Search(context.Context, tavily.Search) ([]tavily.Result, error) {
-	return w.results, w.err
+func (w fakeWeb) Search(context.Context, tavily.Search) ([]tavily.Result, float64, error) {
+	return w.results, 2, w.err
 }
-func (w fakeWeb) Extract(_ context.Context, urls []string) ([]tavily.Page, error) {
+func (w fakeWeb) Extract(_ context.Context, urls []string) ([]tavily.Page, float64, error) {
 	var out []tavily.Page
 	for _, u := range urls {
 		if t, ok := w.pages[u]; ok {
 			out = append(out, tavily.Page{URL: u, RawContent: t})
 		}
 	}
-	return out, nil
+	return out, 1, nil
 }
 
 // fakeModel answers about a candidate by the first line of the material that names it.
@@ -64,7 +66,7 @@ func (m fakeModel) JSON(_ context.Context, r llm.Request, out any) (llm.Usage, e
 	}
 	var v any = m.advice
 	if r.Name == "supplier" {
-		v = extraction{Relevant: false}
+		v = extraction{Relevant: false, Reason: "розничный магазин"}
 		for name, e := range m.answers {
 			if strings.Contains(r.User, "- название: "+name+"\n") {
 				v = e
@@ -84,10 +86,35 @@ func (r fakeRegister) FindByINN(_ context.Context, inn string) (*supplier.Compan
 type fakeStore struct {
 	mu     sync.Mutex
 	stages []string
+	events []recorded
 	ranked []supplier.Ranked
 	advice *supplier.Advice
 	failed string
-	cost   float64
+	costs  storage.Costs
+}
+
+type recorded struct {
+	kind string
+	data any
+}
+
+func (s *fakeStore) AddEvent(_ context.Context, _, kind string, data any) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.events = append(s.events, recorded{kind, data})
+	return nil
+}
+
+func (s *fakeStore) of(kind string) []any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []any
+	for _, e := range s.events {
+		if e.kind == kind {
+			out = append(out, e.data)
+		}
+	}
+	return out
 }
 
 func (s *fakeStore) SetProgress(_ context.Context, _, stage string, _, _ int) error {
@@ -99,13 +126,13 @@ func (s *fakeStore) SetProgress(_ context.Context, _, stage string, _, _ int) er
 	return nil
 }
 
-func (s *fakeStore) Finish(_ context.Context, _ string, r []supplier.Ranked, a *supplier.Advice, cost float64) error {
-	s.ranked, s.advice, s.cost = r, a, cost
+func (s *fakeStore) Finish(_ context.Context, _ string, r []supplier.Ranked, a *supplier.Advice, c storage.Costs) error {
+	s.ranked, s.advice, s.costs = r, a, c
 	return nil
 }
 
-func (s *fakeStore) Fail(_ context.Context, _, code string, cost float64) error {
-	s.failed, s.cost = code, cost
+func (s *fakeStore) Fail(_ context.Context, _, code string, c storage.Costs) error {
+	s.failed, s.costs = code, c
 	return nil
 }
 
@@ -176,8 +203,39 @@ func TestRunFindsChecksAndRanksSuppliers(t *testing.T) {
 	if strings.Join(store.stages, ",") != strings.Join(want, ",") {
 		t.Errorf("stages %v", store.stages)
 	}
-	if store.cost <= 0 {
-		t.Error("the cost of the model was not recorded")
+	if store.costs.ModelUSD <= 0 || store.costs.MapsUSD != 2*placeCost || store.costs.WebUSD <= 0 {
+		t.Errorf("costs %+v: a service is missing", store.costs)
+	}
+}
+
+func TestRunJournalsEveryStepAndEveryVerdict(t *testing.T) {
+	maps, web, model := goodSources()
+	f, store := newFinder(maps, web, model)
+	f.Run(t.Context(), search)
+
+	if n := len(store.of(EventSource)); n != 3 {
+		t.Errorf("%d source events, want one per source", n)
+	}
+	verdicts := map[string]candidateEvent{}
+	for _, e := range store.of(EventCandidate) {
+		c := e.(candidateEvent)
+		verdicts[c.Name] = c
+	}
+	if verdicts[goodName].Verdict != VerdictKept {
+		t.Errorf("the supplier: %+v", verdicts[goodName])
+	}
+	if c := verdicts[cafeName]; c.Verdict != VerdictDropped || c.Reason != "розничный магазин" {
+		t.Errorf("the cafe: %+v, want dropped with the model's reason", c)
+	}
+	if co := store.of(EventCompany); len(co) != 1 || co[0].(companyEvent).Status != string(supplier.Active) {
+		t.Errorf("company events %v", co)
+	}
+	done := store.of(EventDone)
+	if len(done) != 1 || done[0].(doneEvent).Suppliers != 1 || done[0].(doneEvent).Costs != store.costs {
+		t.Errorf("done events %v", done)
+	}
+	if last := store.events[len(store.events)-1]; last.kind != EventDone {
+		t.Errorf("the journal ends with %s", last.kind)
 	}
 }
 
@@ -197,6 +255,9 @@ func TestRunFailsWhenEverySourceIsDown(t *testing.T) {
 	f.Run(t.Context(), search)
 	if store.failed != ErrorSourcesUnavailable {
 		t.Errorf("failed %q", store.failed)
+	}
+	if f := store.of(EventFailed); len(f) != 1 || f[0].(failedEvent).Code != ErrorSourcesUnavailable {
+		t.Errorf("failed events %v", f)
 	}
 }
 

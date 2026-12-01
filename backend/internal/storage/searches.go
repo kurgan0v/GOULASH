@@ -33,25 +33,41 @@ type Search struct {
 	Checked    int
 	ErrorCode  string
 	Advice     *supplier.Advice
+	Costs      Costs
 	CreatedAt  time.Time
 	FinishedAt *time.Time
 }
+
+// Costs is what a search cost by service, in US dollars. The model's cost is what OpenRouter
+// charged; the maps and the web are estimated from the tariffs of Apify and Tavily.
+type Costs struct {
+	ModelUSD float64 `json:"model_usd"`
+	MapsUSD  float64 `json:"maps_usd"`
+	WebUSD   float64 `json:"web_usd"`
+}
+
+// Total is the cost of the search.
+func (c Costs) Total() float64 { return c.ModelUSD + c.MapsUSD + c.WebUSD }
 
 // Visitor is the SHA-256 of the random value in a visitor's cookie.
 type Visitor [32]byte
 
 const searchColumns = `s.id, s.category, s.region, s.status, s.stage, s.found, s.checked,
-	coalesce(s.error_code, ''), s.advice, s.created_at, s.finished_at`
+	coalesce(s.error_code, ''), s.advice, s.costs, s.created_at, s.finished_at`
 
 func scanSearch(row pgx.Row) (Search, error) {
 	var (
 		s      Search
 		advice []byte
+		costs  []byte
 	)
 	err := row.Scan(&s.ID, &s.Category, &s.Region, &s.Status, &s.Stage, &s.Found, &s.Checked,
-		&s.ErrorCode, &advice, &s.CreatedAt, &s.FinishedAt)
+		&s.ErrorCode, &advice, &costs, &s.CreatedAt, &s.FinishedAt)
 	if err != nil {
 		return Search{}, err
+	}
+	if err := json.Unmarshal(costs, &s.Costs); err != nil {
+		return Search{}, fmt.Errorf("decoding the costs of search %s: %w", s.ID, err)
 	}
 	if advice != nil {
 		s.Advice = new(supplier.Advice)
@@ -115,7 +131,7 @@ func (db *DB) SetProgress(ctx context.Context, id, stage string, found, checked 
 }
 
 // Finish stores the ranked suppliers and the advice of a search and marks it done.
-func (db *DB) Finish(ctx context.Context, id string, ranked []supplier.Ranked, advice *supplier.Advice, costUSD float64) error {
+func (db *DB) Finish(ctx context.Context, id string, ranked []supplier.Ranked, advice *supplier.Advice, costs Costs) error {
 	err := pgx.BeginTxFunc(ctx, db.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		batch := &pgx.Batch{}
 		for i, r := range ranked {
@@ -136,8 +152,13 @@ func (db *DB) Finish(ctx context.Context, id string, ranked []supplier.Ranked, a
 				return err
 			}
 		}
+		costsJSON, err := json.Marshal(costs)
+		if err != nil {
+			return err
+		}
 		tag, err := tx.Exec(ctx, `UPDATE searches SET status = 'done', stage = 'done', advice = $2,
-			cost_usd = $3, finished_at = now() WHERE id = $1 AND status = 'running'`, id, adviceJSON, costUSD)
+			costs = $3, cost_usd = $4, finished_at = now() WHERE id = $1 AND status = 'running'`,
+			id, adviceJSON, costsJSON, costs.Total())
 		if err == nil && tag.RowsAffected() != 1 {
 			err = fmt.Errorf("search %s is not running", id)
 		}
@@ -150,9 +171,14 @@ func (db *DB) Finish(ctx context.Context, id string, ranked []supplier.Ranked, a
 }
 
 // Fail marks a running search failed with a code the interface explains.
-func (db *DB) Fail(ctx context.Context, id, code string, costUSD float64) error {
+func (db *DB) Fail(ctx context.Context, id, code string, costs Costs) error {
+	costsJSON, err := json.Marshal(costs)
+	if err != nil {
+		return err
+	}
 	if _, err := db.pool.Exec(ctx, `UPDATE searches SET status = 'failed', stage = 'failed', error_code = $2,
-		cost_usd = $3, finished_at = now() WHERE id = $1 AND status = 'running'`, id, code, costUSD); err != nil {
+		costs = $3, cost_usd = $4, finished_at = now() WHERE id = $1 AND status = 'running'`,
+		id, code, costsJSON, costs.Total()); err != nil {
 		return fmt.Errorf("failing search %s: %w", id, err)
 	}
 	return nil

@@ -75,3 +75,33 @@ function errorCode(body: unknown): ErrorCode {
   }
   return 'internal';
 }
+
+type Schemas = components['schemas'];
+export type Costs = Schemas['Costs'];
+
+/** An entry of the journal of a search, its data typed by its kind. */
+export type SearchEvent = Pick<Schemas['SearchEvent'], 'id' | 'at'> &
+  (
+    | { kind: 'stage'; data: Schemas['StageEvent'] }
+    | { kind: 'source'; data: Schemas['SourceEvent'] }
+    | { kind: 'merged'; data: Schemas['MergedEvent'] }
+    | { kind: 'sites'; data: Schemas['SitesEvent'] }
+    | { kind: 'candidate'; data: Schemas['CandidateEvent'] }
+    | { kind: 'company'; data: Schemas['CompanyEvent'] }
+    | { kind: 'done'; data: Schemas['DoneEvent'] }
+    | { kind: 'failed'; data: Schemas['FailedEvent'] }
+  );
+
+/** Reads one message of the event stream; null for a message that is not an event. */
+export function parseEvent(raw: string): SearchEvent | null {
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (typeof v !== 'object' || v === null || !('id' in v) || !('kind' in v) || !('data' in v)) {
+      return null;
+    }
+    // The stream is our own API, checked against the contract by its tests.
+    return v as SearchEvent;
+  } catch {
+    return null;
+  }
+}

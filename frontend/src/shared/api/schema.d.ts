@@ -54,6 +54,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/searches/{id}/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The journal of a search as server-sent events; ends with an "end" event after the search.
+     * @description Every message has the event id in `id:` and a SearchEvent in `data:`. A page that reloads or
+     *     reconnects resumes with `?after=<last id>` or the Last-Event-ID header and gets every event
+     *     after it once. When the search has finished and all its events are sent, an `event: end`
+     *     message closes the stream.
+     */
+    get: operations['streamSearchEvents'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/shortlist': {
     parameters: {
       query?: never;
@@ -133,9 +156,84 @@ export interface components {
       error_code:
         null | ('sources_unavailable' | 'analysis_failed' | 'timeout' | 'interrupted' | 'internal');
       advice: null | components['schemas']['Advice'];
+      costs: components['schemas']['Costs'];
       /** Format: date-time */
       created_at: string;
       finished_at: null | string;
+    };
+    /** @description What a search cost in US dollars; the model exactly, the maps and the web by tariff. */
+    Costs: {
+      model_usd: number;
+      maps_usd: number;
+      web_usd: number;
+      total_usd: number;
+    };
+    SearchEvent: {
+      id: number;
+      /** Format: date-time */
+      at: string;
+      /** @enum {string} */
+      kind: 'stage' | 'source' | 'merged' | 'sites' | 'candidate' | 'company' | 'done' | 'failed';
+      data:
+        | components['schemas']['StageEvent']
+        | components['schemas']['SourceEvent']
+        | components['schemas']['MergedEvent']
+        | components['schemas']['SitesEvent']
+        | components['schemas']['CandidateEvent']
+        | components['schemas']['CompanyEvent']
+        | components['schemas']['DoneEvent']
+        | components['schemas']['FailedEvent'];
+    };
+    StageEvent: {
+      /** @enum {string} */
+      stage: 'discovering' | 'reading_sites' | 'analyzing' | 'checking_companies' | 'ranking';
+    };
+    SourceEvent: {
+      /** @enum {string} */
+      source: '2gis' | 'yandex_maps' | 'web';
+      found: number;
+      failed: boolean;
+      cost_usd: number;
+    };
+    MergedEvent: {
+      found: number;
+      companies: number;
+      kept: number;
+    };
+    SitesEvent: {
+      requested: number;
+      read: number;
+      cost_usd: number;
+    };
+    CandidateEvent: {
+      name: string;
+      website: string;
+      sources: ('web' | '2gis' | 'yandex_maps' | 'register')[];
+      pages: number;
+      /** @enum {string} */
+      verdict: 'kept' | 'dropped' | 'failed';
+      reason: string;
+      cost_usd: number;
+    };
+    CompanyEvent: {
+      name: string;
+      inn: string;
+      /** @enum {string} */
+      status: 'active' | 'liquidating' | 'liquidated' | 'bankrupt' | 'reorganizing' | 'not_found';
+    };
+    DoneEvent: {
+      suppliers: number;
+      costs: components['schemas']['EventCosts'];
+    };
+    FailedEvent: {
+      /** @enum {string} */
+      code: 'sources_unavailable' | 'analysis_failed' | 'timeout' | 'interrupted' | 'internal';
+      costs: components['schemas']['EventCosts'];
+    };
+    EventCosts: {
+      model_usd: number;
+      maps_usd: number;
+      web_usd: number;
     };
     Advice: {
       summary: string;
@@ -350,6 +448,31 @@ export interface operations {
             search: components['schemas']['Search'];
             suppliers: components['schemas']['Supplier'][];
           };
+        };
+      };
+      default: components['responses']['Error'];
+    };
+  };
+  streamSearchEvents: {
+    parameters: {
+      query?: {
+        after?: number;
+      };
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The stream. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'text/event-stream': components['schemas']['SearchEvent'];
         };
       };
       default: components['responses']['Error'];

@@ -1,10 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { search, supplier } from '@/test/fixtures';
-import { mockApi, renderApp } from '@/test/render';
+import { mockApi, mockEventSource, renderApp } from '@/test/render';
 import { texts } from '@/shared/texts';
+
+let streams: ReturnType<typeof mockEventSource>;
+
+beforeEach(() => {
+  streams = mockEventSource();
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -56,7 +62,9 @@ describe('search page', () => {
     });
     renderApp(`/searches/${id}`);
 
-    expect(await screen.findByText(texts.progress.counts(12, 5))).toBeInTheDocument();
+    expect(
+      await screen.findByText(texts.progress.counts(12, 5), { exact: false }),
+    ).toBeInTheDocument();
     expect(
       await screen.findByRole('heading', { name: 'Сыроварня Казань' }, { timeout: 4000 }),
     ).toBeInTheDocument();
@@ -149,6 +157,94 @@ describe('search page', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: texts.results.filters.inRegion }));
     expect(screen.queryByRole('heading', { name: 'Далёкий' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Местный' })).toBeInTheDocument();
+  });
+});
+
+describe('search feed', () => {
+  const running = () =>
+    mockApi((_m, path) =>
+      path === '/shortlist'
+        ? { status: 200, body: { items: [] } }
+        : {
+            status: 200,
+            body: {
+              search: search({
+                status: 'running',
+                stage: 'analyzing',
+                found: 2,
+                checked: 1,
+                finished_at: null,
+              }),
+              suppliers: [],
+            },
+          },
+    );
+  const events = [
+    {
+      id: 1,
+      at: '2026-12-01T12:00:00Z',
+      kind: 'source',
+      data: { source: '2gis', found: 18, failed: false, cost_usd: 0.01 },
+    },
+    {
+      id: 2,
+      at: '2026-12-01T12:00:05Z',
+      kind: 'candidate',
+      data: {
+        name: 'Кафе Сырник',
+        website: '',
+        sources: ['2gis'],
+        pages: 0,
+        verdict: 'dropped',
+        reason: 'кафе, а не поставщик',
+        cost_usd: 0.001,
+      },
+    },
+  ];
+
+  it('shows every step of a running search as it arrives', async () => {
+    running();
+    renderApp(`/searches/${id}`);
+    await screen.findByText(texts.progress.title);
+    const stream = streams.at(-1);
+    expect(stream?.url).toBe(`/api/searches/${id}/events`);
+    for (const ev of events) stream?.send(ev);
+    expect(await screen.findByText('2ГИС: найдено 18')).toBeInTheDocument();
+    expect(screen.getByText('Кафе Сырник — не подходит: кафе, а не поставщик')).toBeInTheDocument();
+  });
+
+  it('rebuilds the feed after a reload without duplicates', async () => {
+    running();
+    const first = renderApp(`/searches/${id}`);
+    await screen.findByText(texts.progress.title);
+    streams.at(-1)?.send(events[0]);
+    first.unmount();
+
+    renderApp(`/searches/${id}`);
+    await screen.findByText(texts.progress.title);
+    const replay = streams.at(-1);
+    for (const ev of [...events, ...events]) replay?.send(ev);
+    expect(await screen.findAllByText('2ГИС: найдено 18')).toHaveLength(1);
+    expect(screen.getAllByText(/Кафе Сырник/)).toHaveLength(1);
+  });
+
+  it('closes the stream when the search is over', async () => {
+    running();
+    renderApp(`/searches/${id}`);
+    await screen.findByText(texts.progress.title);
+    const stream = streams.at(-1);
+    stream?.end();
+    expect(stream?.closed).toBe(true);
+  });
+
+  it('shows what a finished search cost', async () => {
+    mockApi((_m, path) =>
+      path === '/shortlist'
+        ? { status: 200, body: { items: [] } }
+        : { status: 200, body: { search: search(), suppliers: [supplier()] } },
+    );
+    renderApp(`/searches/${id}`);
+    expect(await screen.findByText(/Стоимость поиска: \$0\.076/)).toBeInTheDocument();
   });
 });
 

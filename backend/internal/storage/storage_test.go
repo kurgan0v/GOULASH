@@ -58,7 +58,7 @@ func TestAFailedOrStaleSearchIsNotJoined(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Fail(t.Context(), first.ID, "sources_unavailable", 0); err != nil {
+	if err := db.Fail(t.Context(), first.ID, "sources_unavailable", storage.Costs{}); err != nil {
 		t.Fatal(err)
 	}
 	second, started, err := db.StartOrJoin(t.Context(), v, key, "сыр", "Казань", time.Now().Add(-time.Hour), allow)
@@ -83,10 +83,10 @@ func TestFinishedSearchAndShortlist(t *testing.T) {
 		{Card: supplier.Card{Name: "Второй"}, Score: 20},
 	}
 	advice := &supplier.Advice{Summary: "Начните с первого", Picks: []supplier.Pick{{Position: 1, Why: "есть телефон"}}}
-	if err := db.Finish(t.Context(), s.ID, ranked, advice, 0.0123); err != nil {
+	if err := db.Finish(t.Context(), s.ID, ranked, advice, storage.Costs{ModelUSD: 0.0123}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Finish(t.Context(), s.ID, ranked, advice, 0); err == nil {
+	if err := db.Finish(t.Context(), s.ID, ranked, advice, storage.Costs{}); err == nil {
 		t.Error("a search was finished twice")
 	}
 
@@ -178,5 +178,45 @@ func TestHitCountsInAWindow(t *testing.T) {
 	time.Sleep(20 * time.Millisecond) // the window is on the database clock
 	if c, err := db.Hit(t.Context(), short, time.Hour); err != nil || c.Hits != 1 {
 		t.Errorf("after the window passed: %+v, %v; want a new window", c, err)
+	}
+}
+
+func TestEventsResumeAfterTheLastSeenID(t *testing.T) {
+	db := storagetest.DB(t)
+	s, _, err := db.StartOrJoin(t.Context(), storagetest.NewVisitor(t), storagetest.UniqueKey(t), "сыр", "Казань", time.Now(), allow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 3 {
+		if err := db.AddEvent(t.Context(), s.ID, "stage", map[string]int{"n": i}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	all, err := db.Events(t.Context(), s.ID, 0, 10)
+	if err != nil || len(all) != 3 || string(all[0].Data) != `{"n": 0}` {
+		t.Fatalf("events %+v, %v", all, err)
+	}
+	rest, err := db.Events(t.Context(), s.ID, all[0].ID, 10)
+	if err != nil || len(rest) != 2 || rest[0].ID != all[1].ID {
+		t.Errorf("after the first: %+v, %v", rest, err)
+	}
+	if page, _ := db.Events(t.Context(), s.ID, 0, 1); len(page) != 1 {
+		t.Errorf("limit ignored: %d", len(page))
+	}
+}
+
+func TestFinishStoresTheCostsByService(t *testing.T) {
+	db := storagetest.DB(t)
+	s, _, err := db.StartOrJoin(t.Context(), storagetest.NewVisitor(t), storagetest.UniqueKey(t), "сыр", "Казань", time.Now(), allow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	costs := storage.Costs{ModelUSD: 0.02, MapsUSD: 0.016, WebUSD: 0.04}
+	if err := db.Finish(t.Context(), s.ID, nil, nil, costs); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.GetSearch(t.Context(), s.ID)
+	if err != nil || got.Costs != costs {
+		t.Errorf("costs %+v, %v", got.Costs, err)
 	}
 }

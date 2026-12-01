@@ -1,0 +1,51 @@
+import type { SearchEvent } from '@/shared/api/client';
+import { texts } from '@/shared/texts';
+
+/** One event of the journal in words, with what it cost and how it went. */
+export interface Line {
+  text: string;
+  cost?: number;
+  tone: 'ok' | 'bad' | 'warn' | 'info';
+}
+
+/** The words of one event of the journal. */
+export function describe(ev: SearchEvent): Line {
+  const f = texts.feed;
+  switch (ev.kind) {
+    case 'stage':
+      return { text: texts.stages[ev.data.stage], tone: 'info' };
+    case 'source': {
+      const name = f.sources[ev.data.source];
+      return ev.data.failed
+        ? { text: f.sourceFailed(name), cost: ev.data.cost_usd, tone: 'warn' }
+        : { text: f.source(name, ev.data.found), cost: ev.data.cost_usd, tone: 'info' };
+    }
+    case 'merged':
+      return { text: f.merged(ev.data.found, ev.data.companies, ev.data.kept), tone: 'info' };
+    case 'sites':
+      return {
+        text: f.sites(ev.data.read, ev.data.requested),
+        cost: ev.data.cost_usd,
+        tone: 'info',
+      };
+    case 'candidate': {
+      const d = ev.data;
+      if (d.verdict === 'kept') return { text: f.kept(d.name), cost: d.cost_usd, tone: 'ok' };
+      if (d.verdict === 'dropped')
+        return { text: f.dropped(d.name, d.reason), cost: d.cost_usd, tone: 'bad' };
+      return { text: f.failed(d.name), tone: 'warn' };
+    }
+    case 'company': {
+      const d = ev.data;
+      const status = d.status === 'not_found' ? f.companyNotFound : texts.companyStatus[d.status];
+      return {
+        text: f.company(d.name, d.inn, status),
+        tone: d.status === 'active' ? 'ok' : 'warn',
+      };
+    }
+    case 'done':
+      return { text: f.done(ev.data.suppliers), tone: 'ok' };
+    case 'failed':
+      return { text: texts.searchErrors[ev.data.code], tone: 'bad' };
+  }
+}

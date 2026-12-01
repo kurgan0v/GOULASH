@@ -102,6 +102,34 @@ export const texts = {
   },
   retry: 'Искать снова',
 
+  feed: {
+    title: 'Ход поиска',
+    show: (n: number) => `Ход поиска: ${n} ${plural(n, 'шаг', 'шага', 'шагов')}`,
+    sources: { '2gis': '2ГИС', yandex_maps: 'Яндекс Карты', web: 'Веб-поиск' },
+    source: (name: string, found: number) => `${name}: найдено ${found}`,
+    sourceFailed: (name: string) => `${name}: источник не ответил`,
+    merged: (found: number, companies: number, kept: number) =>
+      `Найдено записей: ${found}, это ${companies} ${plural(companies, 'компания', 'компании', 'компаний')}` +
+      (kept < companies ? `, разбираем первые ${kept}` : ''),
+    sites: (read: number, requested: number) => `Прочитано страниц сайтов: ${read} из ${requested}`,
+    kept: (name: string) => `${name} — подходит`,
+    dropped: (name: string, reason: string) =>
+      `${name} — не подходит${reason ? `: ${reason}` : ''}`,
+    failed: (name: string) => `${name} — не удалось разобрать`,
+    company: (name: string, inn: string, status: string) => `${name}, ИНН ${inn}: ${status}`,
+    companyNotFound: 'нет в реестре',
+    done: (n: number) => `Готово: ${n} ${plural(n, 'поставщик', 'поставщика', 'поставщиков')}`,
+    waiting: 'Ждём первых результатов…',
+  },
+  costs: {
+    label: 'Стоимость поиска',
+    model: 'Языковая модель',
+    maps: '2ГИС и Яндекс Карты',
+    web: 'Веб-поиск и чтение сайтов',
+    exact: 'точно',
+    estimate: 'оценка по тарифу',
+  },
+
   results: {
     count: (n: number) => `${n} ${plural(n, 'поставщик', 'поставщика', 'поставщиков')}`,
     empty:

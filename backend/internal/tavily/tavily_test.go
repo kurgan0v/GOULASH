@@ -34,21 +34,33 @@ func client(t *testing.T, reply string, sent *map[string]any) *Client {
 func TestSearchAsksForRussianPagesWithText(t *testing.T) {
 	var sent map[string]any
 	c := client(t, `{"results":[{"url":"https://molprom.ru","title":"Молпром","content":"сыр оптом","raw_content":"# Молпром","score":0.9}]}`, &sent)
-	got, err := c.Search(t.Context(), Search{Query: "сыр оптом Казань", MaxResults: 10, ExcludeDomains: []string{"avito.ru"}})
+	got, credits, err := c.Search(t.Context(), Search{Query: "сыр оптом Казань", MaxResults: 10, ExcludeDomains: []string{"avito.ru"}})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if credits != advancedSearchCredits {
+		t.Errorf("credits %v without a usage in the answer", credits)
 	}
 	if len(got) != 1 || got[0].RawContent != "# Молпром" {
 		t.Errorf("results = %+v", got)
 	}
-	if sent["country"] != "russia" || sent["include_raw_content"] != "markdown" || sent["query"] != "сыр оптом Казань" {
+	if sent["include_usage"] != true || sent["country"] != "russia" || sent["include_raw_content"] != "markdown" || sent["query"] != "сыр оптом Казань" {
 		t.Errorf("request = %v", sent)
 	}
 }
 
 func TestExtractRefusesMoreThanTheLimit(t *testing.T) {
 	c := New(config.NewSecret("tvly-test"))
-	if _, err := c.Extract(t.Context(), make([]string, MaxExtractURLs+1)); err == nil {
+	if _, _, err := c.Extract(t.Context(), make([]string, MaxExtractURLs+1)); err == nil {
 		t.Error("Extract took more pages than Tavily accepts")
+	}
+}
+
+func TestExtractReportsTheCreditsOfTheAnswer(t *testing.T) {
+	var sent map[string]any
+	c := client(t, `{"results":[{"url":"https://a.ru","raw_content":"x"}],"failed_results":[],"usage":{"credits":1}}`, &sent)
+	pages, credits, err := c.Extract(t.Context(), []string{"https://a.ru", "https://b.ru"})
+	if err != nil || len(pages) != 1 || credits != 1 {
+		t.Errorf("pages %v, credits %v, %v", pages, credits, err)
 	}
 }

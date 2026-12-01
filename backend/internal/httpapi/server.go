@@ -37,6 +37,7 @@ type Store interface {
 	Save(ctx context.Context, v storage.Visitor, supplierID string, status storage.ShortlistStatus, note string) (storage.Saved, error)
 	Unsave(ctx context.Context, v storage.Visitor, supplierID string) error
 	Shortlist(ctx context.Context, v storage.Visitor, limit int) ([]storage.ShortlistItem, error)
+	Events(ctx context.Context, searchID string, after int64, limit int) ([]storage.Event, error)
 }
 
 // Runner runs a new search in the background.
@@ -69,6 +70,7 @@ type Server struct {
 	trusted []netip.Prefix
 	daily   limit
 	api     *memoryLimiter
+	streams *streamLimiter
 	now     func() time.Time
 	handler http.Handler
 }
@@ -81,7 +83,7 @@ func New(o Options) *Server {
 	}
 	s := &Server{
 		store: o.Store, runner: o.Runner, logger: o.Logger, trusted: o.TrustedProxies, now: now,
-		api: newMemoryLimiter(apiRequests, now),
+		api: newMemoryLimiter(apiRequests, now), streams: newStreamLimiter(streamsPerIP),
 	}
 	s.daily = paidDaily
 	s.daily.count = o.DailySearchBudget
@@ -91,6 +93,7 @@ func New(o Options) *Server {
 	api.HandleFunc("POST /api/searches", s.startSearch)
 	api.HandleFunc("GET /api/searches", s.listSearches)
 	api.HandleFunc("GET /api/searches/{id}", s.getSearch)
+	api.HandleFunc("GET /api/searches/{id}/events", s.streamEvents)
 	api.HandleFunc("GET /api/shortlist", s.listShortlist)
 	api.HandleFunc("PUT /api/shortlist/{id}", s.saveSupplier)
 	api.HandleFunc("DELETE /api/shortlist/{id}", s.unsaveSupplier)
@@ -160,6 +163,9 @@ func (w *statusWriter) WriteHeader(status int) {
 	w.status = status
 	w.ResponseWriter.WriteHeader(status)
 }
+
+// Unwrap lets http.ResponseController reach the flusher and deadlines of the connection.
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // logRequests logs the API requests: method, path, status and time. Query strings and cookies are
 // never logged.

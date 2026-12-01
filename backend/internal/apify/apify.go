@@ -23,6 +23,18 @@ const (
 	actorYandex = "dami_studio~yandex-maps-scraper"
 )
 
+// tariff is the price of an actor in the Apify Store: per run and per place returned. A sync run
+// does not report its cost, so the cost of a search is estimated from it.
+type tariff struct{ start, place float64 }
+
+// The tariffs as of December 2026.
+var (
+	tariff2GIS   = tariff{start: 0.001, place: 0.0005}
+	tariffYandex = tariff{start: 0.001, place: 0.0004}
+)
+
+func (t tariff) estimate(places int) float64 { return t.start + t.place*float64(places) }
+
 // runTimeout is how long Apify may run an actor before giving up on it; the HTTP call waits a
 // little longer for the answer.
 const runTimeout = 150 * time.Second
@@ -78,24 +90,24 @@ type Advertiser struct {
 	TaxNumber string `json:"taxNumber"`
 }
 
-// Search2GIS finds organisations on 2GIS.
-func (c *Client) Search2GIS(ctx context.Context, s Search) ([]Place, error) {
-	return c.run(ctx, actor2GIS, s.MaxItems, map[string]any{
+// Search2GIS finds organisations on 2GIS and estimates what the run cost.
+func (c *Client) Search2GIS(ctx context.Context, s Search) ([]Place, float64, error) {
+	return c.run(ctx, actor2GIS, tariff2GIS, s.MaxItems, map[string]any{
 		"searchQueries": s.Queries, "city": s.City, "maxItems": s.MaxItems, "locale": "ru_RU",
 	})
 }
 
-// SearchYandex finds organisations on Yandex Maps.
-func (c *Client) SearchYandex(ctx context.Context, s Search) ([]Place, error) {
-	return c.run(ctx, actorYandex, s.MaxItems, map[string]any{
+// SearchYandex finds organisations on Yandex Maps and estimates what the run cost.
+func (c *Client) SearchYandex(ctx context.Context, s Search) ([]Place, float64, error) {
+	return c.run(ctx, actorYandex, tariffYandex, s.MaxItems, map[string]any{
 		"searchQueries": s.Queries, "city": s.City, "maxItems": s.MaxItems, "language": "ru_RU",
 	})
 }
 
-func (c *Client) run(ctx context.Context, actor string, maxItems int, input any) ([]Place, error) {
+func (c *Client) run(ctx context.Context, actor string, t tariff, maxItems int, input any) ([]Place, float64, error) {
 	payload, err := json.Marshal(input)
 	if err != nil {
-		return nil, fmt.Errorf("apify: encoding the input: %w", err)
+		return nil, 0, fmt.Errorf("apify: encoding the input: %w", err)
 	}
 	q := url.Values{}
 	q.Set("timeout", strconv.Itoa(int(runTimeout.Seconds())))
@@ -115,12 +127,15 @@ func (c *Client) run(ctx context.Context, actor string, maxItems int, input any)
 		return req, nil
 	})
 	if err != nil {
-		return nil, err
+		// A run that failed may still have been charged its start.
+		return nil, t.start, err
 	}
 	var places []Place
 	if err := json.Unmarshal(raw, &places); err != nil {
-		return nil, fmt.Errorf("apify %s: the dataset is not the expected JSON: %w", actor, err)
+		return nil, t.estimate(0), fmt.Errorf("apify %s: the dataset is not the expected JSON: %w", actor, err)
 	}
+	// Every row returned is charged, including the ones dropped below.
+	cost := t.estimate(len(places))
 	// A city the map does not know comes back as a row without a name; it is not a place.
 	out := places[:0]
 	for _, p := range places {
@@ -128,5 +143,5 @@ func (c *Client) run(ctx context.Context, actor string, maxItems int, input any)
 			out = append(out, p)
 		}
 	}
-	return out, nil
+	return out, cost, nil
 }

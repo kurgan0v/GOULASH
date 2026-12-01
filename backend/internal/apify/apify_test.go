@@ -52,9 +52,12 @@ func TestSearch2GISCapsTheRunAndKeepsTheTokenOutOfTheURL(t *testing.T) {
 			t.Errorf("input = %v", in)
 		}
 	})
-	places, err := c.Search2GIS(t.Context(), Search{Queries: []string{"сыр оптом"}, City: "Казань", MaxItems: 20})
+	places, cost, err := c.Search2GIS(t.Context(), Search{Queries: []string{"сыр оптом"}, City: "Казань", MaxItems: 20})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if want := tariff2GIS.estimate(2); cost != want {
+		t.Errorf("cost %v, want %v for the two rows returned", cost, want)
 	}
 	if len(places) != 1 || places[0].Name != "Сыроварня" || places[0].Reviews != 40 {
 		t.Errorf("places = %+v", places)
@@ -64,7 +67,7 @@ func TestSearch2GISCapsTheRunAndKeepsTheTokenOutOfTheURL(t *testing.T) {
 func TestYandexDropsClosedOrganisations(t *testing.T) {
 	reply := `[{"name":"Работает","status":"open","advertiser":{"taxNumber":"7707083893"}},{"name":"Закрыта","status":"permanent_closed"}]`
 	c, _ := client(t, http.StatusCreated, reply, nil)
-	places, err := c.SearchYandex(t.Context(), Search{Queries: []string{"мука"}, City: "Самара", MaxItems: 5})
+	places, _, err := c.SearchYandex(t.Context(), Search{Queries: []string{"мука"}, City: "Самара", MaxItems: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +78,7 @@ func TestYandexDropsClosedOrganisations(t *testing.T) {
 
 func TestAFailedRunIsNotRepeated(t *testing.T) {
 	c, calls := client(t, http.StatusBadGateway, ``, nil)
-	if _, err := c.Search2GIS(t.Context(), Search{Queries: []string{"x"}, City: "y", MaxItems: 1}); err == nil {
+	if _, _, err := c.Search2GIS(t.Context(), Search{Queries: []string{"x"}, City: "y", MaxItems: 1}); err == nil {
 		t.Fatal("no error")
 	}
 	if calls.Load() != 1 {

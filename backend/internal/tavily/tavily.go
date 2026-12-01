@@ -20,7 +20,17 @@ const (
 	extractURL = "https://api.tavily.com/extract"
 	// MaxExtractURLs is the most pages one Extract request takes.
 	MaxExtractURLs = 20
+	// CreditUSD is the pay-as-you-go price of a credit.
+	CreditUSD = 0.008
+	// Credits charged when an answer does not report its usage: an advanced search costs 2, an
+	// extract 1 for every 5 pages read.
+	advancedSearchCredits = 2
+	pagesPerExtractCredit = 5
 )
+
+type usage struct {
+	Credits *float64 `json:"credits"`
+}
 
 // Client calls Tavily.
 type Client struct {
@@ -58,12 +68,15 @@ type searchBody struct {
 	IncludeRawContent string   `json:"include_raw_content"`
 	Country           string   `json:"country"`
 	ExcludeDomains    []string `json:"exclude_domains,omitempty"`
+	IncludeUsage      bool     `json:"include_usage"`
 }
 
-// Search finds pages in Russia for s.Query with the text of each page.
-func (c *Client) Search(ctx context.Context, s Search) ([]Result, error) {
+// Search finds pages in Russia for s.Query with the text of each page. It also returns the
+// credits the search cost.
+func (c *Client) Search(ctx context.Context, s Search) ([]Result, float64, error) {
 	var out struct {
 		Results []Result `json:"results"`
+		Usage   usage    `json:"usage"`
 	}
 	err := c.post(ctx, searchURL, searchBody{
 		Query:             s.Query,
@@ -72,8 +85,16 @@ func (c *Client) Search(ctx context.Context, s Search) ([]Result, error) {
 		IncludeRawContent: "markdown",
 		Country:           "russia",
 		ExcludeDomains:    s.ExcludeDomains,
+		IncludeUsage:      true,
 	}, &out)
-	return out.Results, err
+	if err != nil {
+		return nil, 0, err
+	}
+	credits := float64(advancedSearchCredits)
+	if out.Usage.Credits != nil {
+		credits = *out.Usage.Credits
+	}
+	return out.Results, credits, nil
 }
 
 // Page is the text of one page.
@@ -82,20 +103,31 @@ type Page struct {
 	RawContent string `json:"raw_content"`
 }
 
-// Extract reads up to MaxExtractURLs pages. Pages that could not be read are left out: a site that
-// is down is not a reason to fail the others.
-func (c *Client) Extract(ctx context.Context, urls []string) ([]Page, error) {
+// Extract reads up to MaxExtractURLs pages and returns them with the credits it cost. Pages that
+// could not be read are left out: a site that is down is not a reason to fail the others, and
+// Tavily does not charge for it.
+func (c *Client) Extract(ctx context.Context, urls []string) ([]Page, float64, error) {
 	if len(urls) == 0 {
-		return nil, nil
+		return nil, 0, nil
 	}
 	if len(urls) > MaxExtractURLs {
-		return nil, fmt.Errorf("tavily: %d pages to extract, at most %d", len(urls), MaxExtractURLs)
+		return nil, 0, fmt.Errorf("tavily: %d pages to extract, at most %d", len(urls), MaxExtractURLs)
 	}
 	var out struct {
 		Results []Page `json:"results"`
+		Usage   usage  `json:"usage"`
 	}
-	err := c.post(ctx, extractURL, map[string]any{"urls": urls, "format": "markdown", "extract_depth": "basic"}, &out)
-	return out.Results, err
+	err := c.post(ctx, extractURL, map[string]any{
+		"urls": urls, "format": "markdown", "extract_depth": "basic", "include_usage": true,
+	}, &out)
+	if err != nil {
+		return nil, 0, err
+	}
+	credits := float64(len(out.Results)) / pagesPerExtractCredit
+	if out.Usage.Credits != nil {
+		credits = *out.Usage.Credits
+	}
+	return out.Results, credits, nil
 }
 
 func (c *Client) post(ctx context.Context, url string, in, out any) error {

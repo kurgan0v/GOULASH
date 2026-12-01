@@ -10,6 +10,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
+	"goulash/internal/storage"
 	"goulash/internal/supplier"
 )
 
@@ -89,7 +90,7 @@ func TestAnswersMatchTheContract(t *testing.T) {
 		Sources: []supplier.Source{{URL: "https://2gis.ru/kazan/firm/1", Title: "Сыроварня", Kind: supplier.Maps2GIS}},
 	}
 	advice := &supplier.Advice{Summary: "Начните с сыроварни", Picks: []supplier.Pick{{Position: 1, Why: "производитель"}}}
-	if err := e.db.Finish(t.Context(), id, []supplier.Ranked{supplier.Score(card, time.Now())}, advice, 0.01); err != nil {
+	if err := e.db.Finish(t.Context(), id, []supplier.Ranked{supplier.Score(card, time.Now())}, advice, storage.Costs{ModelUSD: 0.01, MapsUSD: 0.02, WebUSD: 0.03}); err != nil {
 		t.Fatal(err)
 	}
 

@@ -459,3 +459,47 @@ body {
     gap: 2px;
   }
 }
+
+.feed {
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 8px 4px 0;
+}
+
+.feed-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.feed-bad {
+  color: var(--muted);
+}
+
+.feed-cost {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cost-badge {
+  cursor: pointer;
+}
+
+.cost-table td {
+  padding: 2px 8px 2px 0;
+}
+
+.cost-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cost-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.feed-card {
+  margin-bottom: 16px;
+}

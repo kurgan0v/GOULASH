@@ -40,6 +40,7 @@ export function search(over: Partial<Search> = {}): Search {
     checked: 10,
     error_code: null,
     advice: null,
+    costs: { model_usd: 0.016, maps_usd: 0.02, web_usd: 0.04, total_usd: 0.076 },
     created_at: '2026-12-01T12:00:00Z',
     finished_at: '2026-12-01T12:01:30Z',
     ...over,

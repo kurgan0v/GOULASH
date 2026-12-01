@@ -9,8 +9,8 @@ import {
   type Supplier,
 } from '@/shared/api/client';
 
-/** How often a running search is asked for its progress. */
-export const pollInterval = 1500;
+/** How often a running search is asked for its state; the event stream refreshes it sooner. */
+export const pollInterval = 4000;
 
 export const keys = {
   history: ['searches'] as const,

@@ -44,3 +44,39 @@ export function renderApp(path: string) {
     </ConfigProvider>,
   );
 }
+
+/** A fake EventSource the test drives: it records the streams opened and lets the test send. */
+export class FakeEventSource {
+  static opened: FakeEventSource[] = [];
+  readonly url: string;
+  onmessage: ((m: MessageEvent<string>) => void) | null = null;
+  closed = false;
+  private listeners = new Map<string, (() => void)[]>();
+
+  constructor(url: string) {
+    this.url = url;
+    FakeEventSource.opened.push(this);
+  }
+
+  addEventListener(type: string, fn: () => void) {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]);
+  }
+
+  close() {
+    this.closed = true;
+  }
+
+  send(data: unknown) {
+    this.onmessage?.(new MessageEvent('message', { data: JSON.stringify(data) }));
+  }
+
+  end() {
+    for (const fn of this.listeners.get('end') ?? []) fn();
+  }
+}
+
+export function mockEventSource() {
+  FakeEventSource.opened = [];
+  vi.stubGlobal('EventSource', FakeEventSource);
+  return FakeEventSource.opened;
+}

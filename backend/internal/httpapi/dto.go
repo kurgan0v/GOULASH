@@ -21,14 +21,21 @@ type searchJSON struct {
 	Checked    int              `json:"checked"`
 	ErrorCode  *string          `json:"error_code"`
 	Advice     *supplier.Advice `json:"advice"`
+	Costs      costsJSON        `json:"costs"`
 	CreatedAt  time.Time        `json:"created_at"`
 	FinishedAt *time.Time       `json:"finished_at"`
+}
+
+type costsJSON struct {
+	storage.Costs
+	TotalUSD float64 `json:"total_usd"`
 }
 
 func toSearch(s storage.Search) searchJSON {
 	out := searchJSON{
 		ID: s.ID, Category: s.Category, Region: s.Region, Status: string(s.Status), Stage: s.Stage,
 		Found: s.Found, Checked: s.Checked, Advice: s.Advice, CreatedAt: s.CreatedAt, FinishedAt: s.FinishedAt,
+		Costs: costsJSON{Costs: s.Costs, TotalUSD: s.Costs.Total()},
 	}
 	if s.ErrorCode != "" {
 		out.ErrorCode = &s.ErrorCode

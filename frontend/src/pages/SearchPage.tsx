@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Checkbox,
+  Collapse,
   Drawer,
   Empty,
   Result,
@@ -13,6 +14,7 @@ import {
 } from 'antd';
 import { useMemo, useState } from 'react';
 
+import { useSearchEvents } from '@/entities/events';
 import { useSearch, useStartSearch } from '@/entities/queries';
 import { SearchForm } from '@/features/SearchForm';
 import { ApiError } from '@/shared/api/client';
@@ -22,6 +24,8 @@ import { useDocumentTitle } from '@/shared/lib/useDocumentTitle';
 import { texts } from '@/shared/texts';
 import { AdviceCard } from '@/widgets/AdviceCard';
 import { CompareTable } from '@/widgets/CompareTable';
+import { CostBadge } from '@/widgets/CostBadge';
+import { SearchFeed } from '@/widgets/SearchFeed';
 import { SearchProgress } from '@/widgets/SearchProgress';
 import { SupplierCard } from '@/widgets/SupplierCard';
 import { NotFoundPage } from './NotFoundPage';
@@ -34,6 +38,7 @@ const sortOptions = (Object.keys(texts.results.sort) as Sort[]).map((value) => (
 
 export function SearchPage({ searchId }: { searchId: string }) {
   const query = useSearch(searchId);
+  const feed = useSearchEvents(searchId);
   const retry = useStartSearch();
   const navigate = useNavigate();
   const [filters, setFilters] = useState<Filters>(noFilters);
@@ -64,14 +69,29 @@ export function SearchPage({ searchId }: { searchId: string }) {
         {search.category}
       </Typography.Title>
       <Typography.Text type="secondary">{search.region}</Typography.Text>
+      {search.status !== 'running' && search.costs.total_usd > 0 && (
+        <CostBadge costs={search.costs} />
+      )}
     </div>
+  );
+  const history = (
+    <Collapse
+      className="feed-card"
+      items={[
+        {
+          key: 'feed',
+          label: texts.feed.show(feed.events.length),
+          children: <SearchFeed events={feed.events} live={false} />,
+        },
+      ]}
+    />
   );
 
   if (search.status === 'running') {
     return (
       <>
         {header}
-        <SearchProgress search={search} />
+        <SearchProgress search={search} events={feed.events} />
       </>
     );
   }
@@ -103,6 +123,7 @@ export function SearchPage({ searchId }: { searchId: string }) {
           }
         />
         {retry.isError && <Alert type="error" showIcon title={errorMessage(retry.error)} />}
+        {history}
       </>
     );
   }
@@ -117,6 +138,7 @@ export function SearchPage({ searchId }: { searchId: string }) {
       <Card className="search-again">
         <SearchForm initial={{ category: search.category, region: search.region }} />
       </Card>
+      {history}
 
       {suppliers.length === 0 ? (
         <Empty description={texts.results.empty} />
