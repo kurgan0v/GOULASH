@@ -60,7 +60,7 @@ a:hover {
   flex-direction: column;
 }
 
-/* Header: a floating black pill. */
+/* Header: a floating light pill over the page, blurred behind. */
 .header {
   position: sticky;
   top: 16px;
@@ -76,16 +76,18 @@ a:hover {
   display: flex;
   align-items: center;
   gap: 16px;
-  background: var(--ink);
-  color: #fff;
+  background: rgb(243 241 236 / 85%);
+  backdrop-filter: blur(12px);
+  color: var(--ink);
   border-radius: 999px;
+  box-shadow: 0 4px 24px rgb(31 29 26 / 6%);
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #fff;
+  color: var(--ink);
   text-decoration: none;
   font-weight: 700;
   font-size: 16px;
@@ -94,7 +96,7 @@ a:hover {
 
 .brand small {
   display: block;
-  color: #b5b0a8;
+  color: var(--ink-3);
   font-weight: 500;
   font-size: 12px;
 }
@@ -112,7 +114,7 @@ a:hover {
 }
 
 .nav a {
-  color: #fff;
+  color: var(--ink-2);
   text-decoration: none;
   font-weight: 600;
   font-size: 15px;
@@ -124,12 +126,13 @@ a:hover {
 }
 
 .nav a:hover {
-  background: rgb(255 255 255 / 12%);
+  color: var(--ink);
+  background: var(--surface-hover);
 }
 
 .nav a.active {
   color: var(--ink);
-  background: var(--bg);
+  background: #fff;
 }
 
 .nav .ant-badge {
