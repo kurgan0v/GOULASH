@@ -174,7 +174,7 @@ components:
     Search:
       type: object
       additionalProperties: false
-      required: [id, category, region, status, stage, found, checked, error_code, advice, costs, created_at, finished_at]
+      required: [id, category, region, status, stage, found, checked, error_code, advice, registry, costs, created_at, finished_at]
       properties:
         id: { type: string, format: uuid }
         category: { type: string }
@@ -194,12 +194,34 @@ components:
           oneOf:
             - type: "null"
             - $ref: "#/components/schemas/Advice"
+        registry:
+          type: array
+          description: Working companies of the city with the activity codes of the product that no source offered, the largest revenue first.
+          items: { $ref: "#/components/schemas/RegistryEntry" }
         costs: { $ref: "#/components/schemas/Costs" }
         created_at: { type: string, format: date-time }
         finished_at:
           oneOf:
             - type: "null"
             - { type: string, format: date-time }
+    Revenue:
+      oneOf:
+        - type: "null"
+        - type: object
+          additionalProperties: false
+          required: [rub, year]
+          properties:
+            rub: { type: integer }
+            year: { type: integer }
+    RegistryEntry:
+      type: object
+      additionalProperties: false
+      required: [name, inn, okved, revenue]
+      properties:
+        name: { type: string }
+        inn: { type: string }
+        okved: { type: string }
+        revenue: { $ref: "#/components/schemas/Revenue" }
     Costs:
       type: object
       description: What a search cost in US dollars; the model exactly, the maps and the web by tariff.
@@ -217,7 +239,7 @@ components:
       properties:
         id: { type: integer, minimum: 1 }
         at: { type: string, format: date-time }
-        kind: { type: string, enum: [stage, plan, source, triage, merged, sites, candidate, company, done, failed] }
+        kind: { type: string, enum: [stage, plan, source, triage, merged, sites, candidate, company, registry, done, failed] }
         data:
           oneOf:
             - $ref: "#/components/schemas/StageEvent"
@@ -228,6 +250,7 @@ components:
             - $ref: "#/components/schemas/SitesEvent"
             - $ref: "#/components/schemas/CandidateEvent"
             - $ref: "#/components/schemas/CompanyEvent"
+            - $ref: "#/components/schemas/RegistryEvent"
             - $ref: "#/components/schemas/DoneEvent"
             - $ref: "#/components/schemas/FailedEvent"
     StageEvent:
@@ -239,10 +262,11 @@ components:
     PlanEvent:
       type: object
       additionalProperties: false
-      required: [map_queries, web_queries, cost_usd]
+      required: [map_queries, web_queries, okved, cost_usd]
       properties:
         map_queries: { type: array, items: { type: string } }
         web_queries: { type: array, items: { type: string } }
+        okved: { oneOf: [{ type: "null" }, { type: array, items: { type: string } }] }
         cost_usd: { type: number }
     TriageEvent:
       type: object
@@ -291,6 +315,16 @@ components:
         verdict: { type: string, enum: [kept, likely, dropped, failed] }
         reason: { type: string }
         cost_usd: { type: number }
+    RegistryEvent:
+      type: object
+      additionalProperties: false
+      required: [okved, found, matched, shown, failed]
+      properties:
+        okved: { oneOf: [{ type: "null" }, { type: array, items: { type: string } }] }
+        found: { type: integer }
+        matched: { type: integer }
+        shown: { type: integer }
+        failed: { type: boolean }
     CompanyEvent:
       type: object
       additionalProperties: false

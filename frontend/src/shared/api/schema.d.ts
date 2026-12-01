@@ -156,10 +156,22 @@ export interface components {
       error_code:
         null | ('sources_unavailable' | 'analysis_failed' | 'timeout' | 'interrupted' | 'internal');
       advice: null | components['schemas']['Advice'];
+      /** @description Working companies of the city with the activity codes of the product that no source offered, the largest revenue first. */
+      registry: components['schemas']['RegistryEntry'][];
       costs: components['schemas']['Costs'];
       /** Format: date-time */
       created_at: string;
       finished_at: null | string;
+    };
+    Revenue: null | {
+      rub: number;
+      year: number;
+    };
+    RegistryEntry: {
+      name: string;
+      inn: string;
+      okved: string;
+      revenue: components['schemas']['Revenue'];
     };
     /** @description What a search cost in US dollars; the model exactly, the maps and the web by tariff. */
     Costs: {
@@ -182,6 +194,7 @@ export interface components {
         | 'sites'
         | 'candidate'
         | 'company'
+        | 'registry'
         | 'done'
         | 'failed';
       data:
@@ -193,6 +206,7 @@ export interface components {
         | components['schemas']['SitesEvent']
         | components['schemas']['CandidateEvent']
         | components['schemas']['CompanyEvent']
+        | components['schemas']['RegistryEvent']
         | components['schemas']['DoneEvent']
         | components['schemas']['FailedEvent'];
     };
@@ -203,6 +217,7 @@ export interface components {
     PlanEvent: {
       map_queries: string[];
       web_queries: string[];
+      okved: null | string[];
       cost_usd: number;
     };
     TriageEvent: {
@@ -238,6 +253,13 @@ export interface components {
       verdict: 'kept' | 'likely' | 'dropped' | 'failed';
       reason: string;
       cost_usd: number;
+    };
+    RegistryEvent: {
+      okved: null | string[];
+      found: number;
+      matched: number;
+      shown: number;
+      failed: boolean;
     };
     CompanyEvent: {
       name: string;

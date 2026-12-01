@@ -90,6 +90,7 @@ export type SearchEvent = Pick<Schemas['SearchEvent'], 'id' | 'at'> &
     | { kind: 'sites'; data: Schemas['SitesEvent'] }
     | { kind: 'candidate'; data: Schemas['CandidateEvent'] }
     | { kind: 'company'; data: Schemas['CompanyEvent'] }
+    | { kind: 'registry'; data: Schemas['RegistryEvent'] }
     | { kind: 'done'; data: Schemas['DoneEvent'] }
     | { kind: 'failed'; data: Schemas['FailedEvent'] }
   );
@@ -103,6 +104,7 @@ const eventKinds: readonly string[] = [
   'sites',
   'candidate',
   'company',
+  'registry',
   'done',
   'failed',
 ];

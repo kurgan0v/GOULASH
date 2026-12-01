@@ -19,9 +19,17 @@ type searchJSON struct {
 	Checked    int              `json:"checked"`
 	ErrorCode  *string          `json:"error_code"`
 	Advice     *supplier.Advice `json:"advice"`
+	Registry   []registryJSON   `json:"registry"`
 	Costs      costsJSON        `json:"costs"`
 	CreatedAt  time.Time        `json:"created_at"`
 	FinishedAt *time.Time       `json:"finished_at"`
+}
+
+type registryJSON struct {
+	Name    string       `json:"name"`
+	INN     string       `json:"inn"`
+	OKVED   string       `json:"okved"`
+	Revenue *revenueJSON `json:"revenue"`
 }
 
 type costsJSON struct {
@@ -33,7 +41,15 @@ func toSearch(s storage.Search) searchJSON {
 	out := searchJSON{
 		ID: s.ID, Category: s.Category, Region: s.Region, Status: string(s.Status), Stage: s.Stage,
 		Found: s.Found, Checked: s.Checked, Advice: s.Advice, CreatedAt: s.CreatedAt, FinishedAt: s.FinishedAt,
-		Costs: costsJSON{Costs: s.Costs, TotalUSD: s.Costs.Total()},
+		Costs:    costsJSON{Costs: s.Costs, TotalUSD: s.Costs.Total()},
+		Registry: []registryJSON{},
+	}
+	for _, e := range s.Registry {
+		r := registryJSON{Name: e.Name, INN: e.INN, OKVED: e.OKVED}
+		if e.RevenueYear > 0 {
+			r.Revenue = &revenueJSON{RUB: e.RevenueRUB, Year: e.RevenueYear}
+		}
+		out.Registry = append(out.Registry, r)
 	}
 	if s.ErrorCode != "" {
 		out.ErrorCode = &s.ErrorCode

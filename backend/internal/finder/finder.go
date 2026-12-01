@@ -2,6 +2,7 @@
 package finder
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -14,9 +15,11 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"goulash/internal/apify"
+	"goulash/internal/dadata"
 	"goulash/internal/fetch"
 	"goulash/internal/girbo"
 	"goulash/internal/llm"
+	"goulash/internal/pbnalog"
 	"goulash/internal/storage"
 	"goulash/internal/supplier"
 	"goulash/internal/yandex"
@@ -47,6 +50,12 @@ type Model interface {
 type Register interface {
 	FindByINN(ctx context.Context, inn string) (*supplier.Company, error)
 	FindByName(ctx context.Context, name, city string) (*supplier.Company, error)
+	City(ctx context.Context, name string) (*dadata.Place, error)
+}
+
+// Registry lists working companies of a region by their activity codes.
+type Registry interface {
+	Search(ctx context.Context, q pbnalog.Query) ([]pbnalog.Company, error)
 }
 
 // Statements reads the revenue a company reported.
@@ -58,7 +67,7 @@ type Statements interface {
 type Store interface {
 	SetProgress(ctx context.Context, id, stage string, found, checked int) error
 	AddEvent(ctx context.Context, searchID, kind string, data any) error
-	Finish(ctx context.Context, id string, ranked []supplier.Ranked, advice *supplier.Advice, costs storage.Costs) error
+	Finish(ctx context.Context, id string, ranked []supplier.Ranked, advice *supplier.Advice, registry []supplier.RegistryEntry, costs storage.Costs) error
 	Fail(ctx context.Context, id, code string, costs storage.Costs) error
 }
 
@@ -92,6 +101,10 @@ const (
 	analyzeParallel   = 10
 	registerParallel  = 4
 	candidateDeadline = 60 * time.Second
+	// The register: companies from 10 million roubles of revenue, the revenue of up to 40 read, the 10 largest shown.
+	registryMinRevenue     = 10_000_000
+	registryRevenueLookups = 40
+	registryShown          = 10
 )
 
 // Finder runs searches.
@@ -102,6 +115,7 @@ type Finder struct {
 	Model      Model
 	Register   Register
 	Statements Statements
+	Registry   Registry
 	Store      Store
 	Logger     *slog.Logger
 	Now        func() time.Time
@@ -116,19 +130,21 @@ type run struct {
 	log     *slog.Logger
 	journal journal
 	spent   *costs
+	// listed are the companies of the register with the activity codes of the product.
+	listed []pbnalog.Company
 }
 
 // Run runs the search and records its outcome, failure included, in the store.
 func (f *Finder) Run(ctx context.Context, s storage.Search) {
 	log := f.Logger.With("search", s.ID)
 	r := &run{Finder: f, s: s, log: log, journal: journal{store: f.Store, id: s.ID, log: log}, spent: &costs{}}
-	ranked, advice, code, err := r.run(ctx)
+	ranked, advice, registry, code, err := r.run(ctx)
 	// The outcome is recorded even when ctx has ended, so a search never stays running.
 	store, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	spent := r.spent.total()
 	if err == nil {
-		if err = f.Store.Finish(store, s.ID, ranked, advice, spent); err != nil {
+		if err = f.Store.Finish(store, s.ID, ranked, advice, registry, spent); err != nil {
 			code = ErrorInternal
 		}
 	}
@@ -155,15 +171,15 @@ func (r *run) progress(ctx context.Context, stage string, found, checked int) {
 	}
 }
 
-func (r *run) run(ctx context.Context) ([]supplier.Ranked, *supplier.Advice, string, error) {
-	failure := func(code string, err error) ([]supplier.Ranked, *supplier.Advice, string, error) {
+func (r *run) run(ctx context.Context) ([]supplier.Ranked, *supplier.Advice, []supplier.RegistryEntry, string, error) {
+	failure := func(code string, err error) ([]supplier.Ranked, *supplier.Advice, []supplier.RegistryEntry, string, error) {
 		switch {
 		case errors.Is(err, context.DeadlineExceeded):
 			code = ErrorTimeout
 		case errors.Is(err, context.Canceled):
 			code = ErrorInterrupted
 		}
-		return nil, nil, code, err
+		return nil, nil, nil, code, err
 	}
 
 	r.stage(ctx, StageDiscovering, 0, 0)
@@ -184,6 +200,7 @@ func (r *run) run(ctx context.Context) ([]supplier.Ranked, *supplier.Advice, str
 	}
 
 	r.stage(ctx, StageChecking, len(candidates), len(candidates))
+	matched := r.matchRegistry(cards)
 	r.checkCompanies(ctx, cards)
 	if ctx.Err() != nil {
 		return failure(ErrorInternal, ctx.Err())
@@ -192,7 +209,8 @@ func (r *run) run(ctx context.Context) ([]supplier.Ranked, *supplier.Advice, str
 	r.stage(ctx, StageRanking, len(candidates), len(candidates))
 	ranked := supplier.Rank(cards, r.Now())
 	ranked = ranked[:min(len(ranked), maxResults)]
-	return ranked, r.advise(ctx, ranked), "", nil
+	registry := r.registryEntries(ctx, cards, matched)
+	return ranked, r.advise(ctx, ranked), registry, "", nil
 }
 
 // discover asks the maps and the search engine at once and sorts the search results.
@@ -234,6 +252,7 @@ func (r *run) discover(ctx context.Context) ([]*candidate, error) {
 		}
 		groups[2] = r.triage(ctx, results)
 	})
+	wg.Go(func() { r.lookupRegistry(ctx, p.OKVED) })
 	wg.Wait()
 	if len(failed) == 3 {
 		return nil, errors.Join(failed...)
@@ -509,6 +528,81 @@ func (r *run) checkCompany(ctx context.Context, c *supplier.Card) {
 		})
 	}
 	r.journal.add(ctx, EventCompany, ev)
+}
+
+// lookupRegistry lists the working companies of the city with the activity codes of the plan; it is a bonus, so a failure only logs.
+func (r *run) lookupRegistry(ctx context.Context, okved []string) {
+	if len(okved) == 0 || r.Registry == nil {
+		return
+	}
+	place, err := r.Register.City(ctx, r.s.Region)
+	if err != nil || place == nil {
+		r.log.Info("the city is not in the address register", "err", err)
+		return
+	}
+	list, err := r.Registry.Search(ctx, pbnalog.Query{OKVED: okved, Region: place.Region, City: place.City, MinRevenue: registryMinRevenue})
+	if err != nil {
+		r.log.Warn("searching the register", "err", err)
+		r.journal.add(ctx, EventRegistry, registryEvent{OKVED: okved, Failed: true})
+		return
+	}
+	r.listed = list
+	r.journal.add(ctx, EventRegistry, registryEvent{OKVED: okved, Found: len(list)})
+}
+
+// matchRegistry gives the cards without an INN the INN of the one company of the register with the same name, and returns the INNs it matched.
+func (r *run) matchRegistry(cards []supplier.Card) map[string]bool {
+	byName := map[string][]string{}
+	for _, c := range r.listed {
+		n := supplier.CompanyName(c.Name)
+		byName[n] = append(byName[n], c.INN)
+	}
+	matched := map[string]bool{}
+	for i := range cards {
+		if cards[i].INN != "" {
+			continue
+		}
+		if inns := byName[supplier.CompanyName(cards[i].Name)]; len(inns) == 1 {
+			cards[i].INN = inns[0]
+			matched[inns[0]] = true
+		}
+	}
+	return matched
+}
+
+// registryEntries are the companies of the register that no source offered, with their revenue, the largest first.
+func (r *run) registryEntries(ctx context.Context, cards []supplier.Card, matched map[string]bool) []supplier.RegistryEntry {
+	known := map[string]bool{}
+	for _, c := range cards {
+		if c.INN != "" {
+			known[c.INN] = true
+		}
+	}
+	var rest []pbnalog.Company
+	for _, c := range r.listed {
+		if !known[c.INN] && len(rest) < registryRevenueLookups {
+			rest = append(rest, c)
+		}
+	}
+	entries := make([]supplier.RegistryEntry, len(rest))
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(registerParallel)
+	for i, c := range rest {
+		g.Go(func() error {
+			entries[i] = supplier.RegistryEntry{Name: c.Name, INN: c.INN, OKVED: c.OKVED}
+			if rev, err := r.Statements.RevenueOf(gctx, c.INN); err == nil && rev != nil {
+				entries[i].RevenueRUB, entries[i].RevenueYear = rev.RUB, rev.Year
+			}
+			return nil
+		})
+	}
+	_ = g.Wait()
+	slices.SortStableFunc(entries, func(a, b supplier.RegistryEntry) int { return cmp.Compare(b.RevenueRUB, a.RevenueRUB) })
+	entries = entries[:min(len(entries), registryShown)]
+	if len(r.listed) > 0 {
+		r.journal.add(ctx, EventRegistry, registryEvent{Found: len(r.listed), Matched: len(matched), Shown: len(entries)})
+	}
+	return entries
 }
 
 // advise asks the model whom to contact first; without it the ranking still stands.

@@ -21,6 +21,7 @@ import (
 	"goulash/internal/girbo"
 	"goulash/internal/httpapi"
 	"goulash/internal/llm"
+	"goulash/internal/pbnalog"
 	"goulash/internal/storage"
 	"goulash/internal/yandex"
 )
@@ -64,6 +65,7 @@ func run(logger *slog.Logger) error {
 		Model:      llm.New(cfg.OpenRouterKey, cfg.Model),
 		Register:   dadata.New(cfg.DaDataKey),
 		Statements: girbo.New(),
+		Registry:   pbnalog.New(),
 		Store:      db,
 		Logger:     logger,
 		Now:        time.Now,

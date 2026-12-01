@@ -16,8 +16,9 @@ import (
 )
 
 const (
-	findByID     = "https://suggestions.dadata.ru/suggestions/api/4_1/rs/findById/party"
-	suggestParty = "https://suggestions.dadata.ru/suggestions/api/4_1/rs/suggest/party"
+	findByID       = "https://suggestions.dadata.ru/suggestions/api/4_1/rs/findById/party"
+	suggestParty   = "https://suggestions.dadata.ru/suggestions/api/4_1/rs/suggest/party"
+	suggestAddress = "https://suggestions.dadata.ru/suggestions/api/4_1/rs/suggest/address"
 )
 
 // Client calls DaData.
@@ -121,20 +122,7 @@ func (s suggestion) company() (*supplier.Company, error) {
 }
 
 func (c *Client) post(ctx context.Context, url string, body any) (party, error) {
-	payload, err := json.Marshal(body)
-	if err != nil {
-		return party{}, err
-	}
-	raw, err := c.http.Do(ctx, func(ctx context.Context) (*http.Request, error) {
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
-		if err != nil {
-			return nil, err
-		}
-		req.Header.Set("Authorization", "Token "+c.key.Reveal())
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Accept", "application/json")
-		return req, nil
-	})
+	raw, err := c.http.Do(ctx, c.request(url, body))
 	if err != nil {
 		return party{}, err
 	}
@@ -143,4 +131,57 @@ func (c *Client) post(ctx context.Context, url string, body any) (party, error) 
 		return party{}, fmt.Errorf("dadata: the answer is not the expected JSON: %w", err)
 	}
 	return p, nil
+}
+
+func (c *Client) request(url string, body any) func(context.Context) (*http.Request, error) {
+	return func(ctx context.Context) (*http.Request, error) {
+		payload, err := json.Marshal(body)
+		if err != nil {
+			return nil, err
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Authorization", "Token "+c.key.Reveal())
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json")
+		return req, nil
+	}
+}
+
+// Place is a city with its KLADR codes.
+type Place struct {
+	// Region is the two-digit code of the region, like "16" for Tatarstan.
+	Region string
+	City   string
+}
+
+// City returns the KLADR codes of a city, or nil when DaData knows no such city.
+func (c *Client) City(ctx context.Context, name string) (*Place, error) {
+	raw, err := c.http.Do(ctx, c.request(suggestAddress, map[string]any{
+		"query": name, "count": 1, "from_bound": map[string]string{"value": "city"}, "to_bound": map[string]string{"value": "city"},
+	}))
+	if err != nil {
+		return nil, err
+	}
+	var a struct {
+		Suggestions []struct {
+			Data struct {
+				RegionKLADR string `json:"region_kladr_id"`
+				CityKLADR   string `json:"city_kladr_id"`
+			} `json:"data"`
+		} `json:"suggestions"`
+	}
+	if err := json.Unmarshal(raw, &a); err != nil {
+		return nil, fmt.Errorf("dadata: the answer is not the expected JSON: %w", err)
+	}
+	if len(a.Suggestions) == 0 {
+		return nil, nil
+	}
+	d := a.Suggestions[0].Data
+	if len(d.RegionKLADR) != 13 || len(d.CityKLADR) != 13 {
+		return nil, nil
+	}
+	return &Place{Region: d.RegionKLADR[:2], City: d.CityKLADR}, nil
 }

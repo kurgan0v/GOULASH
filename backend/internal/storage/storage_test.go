@@ -83,10 +83,10 @@ func TestFinishedSearchAndShortlist(t *testing.T) {
 		{Card: supplier.Card{Name: "Второй"}, Score: 20},
 	}
 	advice := &supplier.Advice{Summary: "Начните с первого", Picks: []supplier.Pick{{Position: 1, Why: "есть телефон"}}}
-	if err := db.Finish(t.Context(), s.ID, ranked, advice, storage.Costs{ModelUSD: 0.0123}); err != nil {
+	if err := db.Finish(t.Context(), s.ID, ranked, advice, nil, storage.Costs{ModelUSD: 0.0123}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Finish(t.Context(), s.ID, ranked, advice, storage.Costs{}); err == nil {
+	if err := db.Finish(t.Context(), s.ID, ranked, advice, nil, storage.Costs{}); err == nil {
 		t.Error("a search was finished twice")
 	}
 
@@ -212,7 +212,7 @@ func TestFinishStoresTheCostsByService(t *testing.T) {
 		t.Fatal(err)
 	}
 	costs := storage.Costs{ModelUSD: 0.02, MapsUSD: 0.016, WebUSD: 0.04}
-	if err := db.Finish(t.Context(), s.ID, nil, nil, costs); err != nil {
+	if err := db.Finish(t.Context(), s.ID, nil, nil, nil, costs); err != nil {
 		t.Fatal(err)
 	}
 	got, err := db.GetSearch(t.Context(), s.ID)

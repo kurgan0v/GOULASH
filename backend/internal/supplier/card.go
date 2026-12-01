@@ -135,3 +135,12 @@ type Pick struct {
 	Position int    `json:"position"`
 	Why      string `json:"why"`
 }
+
+// RegistryEntry is a working company of the region with the activity codes of the product, known only from the register.
+type RegistryEntry struct {
+	Name        string `json:"name"`
+	INN         string `json:"inn"`
+	OKVED       string `json:"okved"`
+	RevenueRUB  int64  `json:"revenue_rub"`
+	RevenueYear int    `json:"revenue_year"`
+}

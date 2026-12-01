@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
+	"strings"
 	"unicode"
 
 	"goulash/internal/llm"
@@ -26,15 +28,19 @@ web_queries — 2–3 запроса для веб-поиска с городо�
 первый — сайты производителей и оптовых поставщиков товара («сыр моцарелла оптом от производителя в Казани»),
 второй — оптовые поставщики группы товаров в регионе,
 третий — местные оптовые рынки и продовольственные базы, где работают поставщики этой группы («оптовый рынок продуктов Казань поставщики молочной продукции»).
-Не пиши запросов, по которым находятся туризм, рецепты, новости или розничные магазины.`
+Не пиши запросов, по которым находятся туризм, рецепты, новости или розничные магазины.
+
+okved — 2–4 кода ОКВЭД2 в формате «10.51» или «46.33.1»: производство этой группы товаров и оптовая торговля ею.
+Например, для сыра: «10.51» и «46.33»; для куриного филе: «10.12» и «46.32»; для бумажной упаковки: «17.21» и «46.76».`
 
 var planSchema = json.RawMessage(`{
   "type": "object",
   "additionalProperties": false,
-  "required": ["map_queries", "web_queries"],
+  "required": ["map_queries", "web_queries", "okved"],
   "properties": {
     "map_queries": {"type": "array", "items": {"type": "string"}},
-    "web_queries": {"type": "array", "items": {"type": "string"}}
+    "web_queries": {"type": "array", "items": {"type": "string"}},
+    "okved": {"type": "array", "items": {"type": "string"}}
   }
 }`)
 
@@ -42,6 +48,21 @@ var planSchema = json.RawMessage(`{
 type plan struct {
 	MapQueries []string `json:"map_queries"`
 	WebQueries []string `json:"web_queries"`
+	OKVED      []string `json:"okved"`
+}
+
+var okvedCode = regexp.MustCompile(`^\d{2}\.\d{2}(\.\d{1,2})?$`)
+
+// checkOKVED keeps up to four well-formed activity codes.
+func checkOKVED(codes []string) []string {
+	var out []string
+	for _, c := range codes {
+		c = strings.TrimSpace(c)
+		if okvedCode.MatchString(c) && !slices.Contains(out, c) && len(out) < 4 {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // fallbackPlan is used when the model cannot plan: the product itself, on the maps and the web.
@@ -91,13 +112,13 @@ func (r *run) makePlan(ctx context.Context) plan {
 		r.log.Warn("planning the queries", "err", err)
 		p = plan{}
 	}
-	out := plan{MapQueries: checkQueries(p.MapQueries), WebQueries: checkQueries(p.WebQueries)}
+	out := plan{MapQueries: checkQueries(p.MapQueries), WebQueries: checkQueries(p.WebQueries), OKVED: checkOKVED(p.OKVED)}
 	if len(out.MapQueries) == 0 {
 		out.MapQueries = fallback.MapQueries
 	}
 	if len(out.WebQueries) == 0 {
 		out.WebQueries = fallback.WebQueries
 	}
-	r.journal.add(ctx, EventPlan, planEvent{MapQueries: out.MapQueries, WebQueries: out.WebQueries, CostUSD: usage.Cost})
+	r.journal.add(ctx, EventPlan, planEvent{MapQueries: out.MapQueries, WebQueries: out.WebQueries, OKVED: out.OKVED, CostUSD: usage.Cost})
 	return out
 }

@@ -121,8 +121,24 @@ export const texts = {
     company: (name: string, inn: string, status: string) => `${name}, ИНН ${inn}: ${status}`,
     companyNotFound: 'нет в реестре',
     byName: 'найдена по названию',
+    okved: (codes: string[]) => `Коды ОКВЭД для реестра: ${codes.join(', ')}`,
+    registry: (found: number) =>
+      `Реестр ФНС: ${found} ${plural(found, 'действующая компания', 'действующие компании', 'действующих компаний')} с этими кодами`,
+    registryShown: (matched: number, shown: number) =>
+      `Реестр ФНС: совпало с найденными ${matched}, ещё ${shown} показаны отдельным списком`,
+    registryFailed: 'Реестр ФНС не ответил',
     done: (n: number) => `Готово: ${n} ${plural(n, 'поставщик', 'поставщика', 'поставщиков')}`,
     waiting: 'Ждём первых результатов…',
+  },
+  registry: {
+    title: 'Ещё в реестре ФНС',
+    lead: 'Действующие компании города с подходящими кодами ОКВЭД и выручкой от 10 млн ₽, которых нет на картах и в поиске. Контактов в реестре нет: их можно найти по названию.',
+    inn: 'ИНН',
+    okved: 'ОКВЭД',
+    revenue: (amount: string, year: number) => `выручка ${amount} за ${year}`,
+    noRevenue: 'выручка не опубликована',
+    card: 'Карточка компании',
+    find: 'Найти в Яндексе',
   },
   costs: {
     label: 'Стоимость поиска',

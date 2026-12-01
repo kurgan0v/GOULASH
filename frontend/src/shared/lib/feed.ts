@@ -17,7 +17,9 @@ export function describe(ev: SearchEvent): Line {
       return { text: texts.stages[ev.data.stage], tone: 'info' };
     case 'plan':
       return {
-        text: f.plan(ev.data.map_queries, ev.data.web_queries),
+        text:
+          f.plan(ev.data.map_queries, ev.data.web_queries) +
+          (ev.data.okved?.length ? `. ${f.okved(ev.data.okved)}` : ''),
         cost: ev.data.cost_usd,
         tone: 'info',
       };
@@ -27,6 +29,13 @@ export function describe(ev: SearchEvent): Line {
         cost: ev.data.cost_usd,
         tone: 'info',
       };
+    case 'registry': {
+      const d = ev.data;
+      if (d.failed) return { text: f.registryFailed, tone: 'warn' };
+      if (d.shown > 0 || d.matched > 0)
+        return { text: f.registryShown(d.matched, d.shown), tone: 'ok' };
+      return { text: f.registry(d.found), tone: 'info' };
+    }
     case 'source': {
       const name = f.sources[ev.data.source];
       return ev.data.failed

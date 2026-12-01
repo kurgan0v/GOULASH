@@ -85,3 +85,13 @@ func TestFindByNameTakesOnlyAnUnambiguousMatch(t *testing.T) {
 		}
 	}
 }
+
+func TestCity(t *testing.T) {
+	p, err := client(t, `{"suggestions":[{"value":"г Казань","data":{"region_kladr_id":"1600000000000","city_kladr_id":"1600000100000"}}]}`).City(t.Context(), "Казань")
+	if err != nil || p == nil || p.Region != "16" || p.City != "1600000100000" {
+		t.Errorf("%+v, %v", p, err)
+	}
+	if p, err := client(t, `{"suggestions":[]}`).City(t.Context(), "Нигдеград"); err != nil || p != nil {
+		t.Errorf("unknown city: %+v, %v", p, err)
+	}
+}

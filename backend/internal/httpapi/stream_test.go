@@ -93,7 +93,7 @@ func TestStreamReplaysTheJournalAndFollowsTheSearch(t *testing.T) {
 	}
 
 	addEvents(t, e.db, id, "analyzing")
-	if err := e.db.Finish(t.Context(), id, nil, nil, storage.Costs{}); err != nil {
+	if err := e.db.Finish(t.Context(), id, nil, nil, nil, storage.Costs{}); err != nil {
 		t.Fatal(err)
 	}
 	rest := readStream(t, resp, 0)
@@ -105,7 +105,7 @@ func TestStreamReplaysTheJournalAndFollowsTheSearch(t *testing.T) {
 func TestStreamResumesAfterTheLastSeenEvent(t *testing.T) {
 	e, srv, id := streamEnv(t)
 	addEvents(t, e.db, id, "discovering", "reading_sites", "analyzing")
-	if err := e.db.Finish(t.Context(), id, nil, nil, storage.Costs{}); err != nil {
+	if err := e.db.Finish(t.Context(), id, nil, nil, nil, storage.Costs{}); err != nil {
 		t.Fatal(err)
 	}
 	all := readStream(t, openStream(t, srv, "/api/searches/"+id+"/events", ""), 0)
@@ -128,6 +128,7 @@ func TestStreamEventsMatchTheContract(t *testing.T) {
 		"stage":     map[string]any{"stage": "analyzing"},
 		"source":    map[string]any{"source": "2gis", "found": 18, "failed": false, "cost_usd": 0.01},
 		"merged":    map[string]any{"found": 30, "companies": 26, "kept": 26},
+		"registry":  map[string]any{"okved": []string{"10.51", "46.33"}, "found": 76, "matched": 3, "shown": 10, "failed": false},
 		"sites":     map[string]any{"requested": 40, "read": 31, "cost_usd": 0.05},
 		"candidate": map[string]any{"name": "Сыроварня", "website": "", "sources": []string{"2gis"}, "pages": 2, "verdict": "dropped", "reason": "розничный магазин", "cost_usd": 0.001},
 		"company":   map[string]any{"name": "Сыроварня", "inn": "7707083893", "status": "active", "found_by": "name", "revenue_rub": 75897000, "revenue_year": 2025},
@@ -138,7 +139,7 @@ func TestStreamEventsMatchTheContract(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := e.db.Finish(t.Context(), id, nil, nil, storage.Costs{}); err != nil {
+	if err := e.db.Finish(t.Context(), id, nil, nil, nil, storage.Costs{}); err != nil {
 		t.Fatal(err)
 	}
 	got := readStream(t, openStream(t, srv, "/api/searches/"+id+"/events", ""), 0)

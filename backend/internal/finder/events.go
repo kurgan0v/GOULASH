@@ -19,6 +19,7 @@ const (
 	EventSites     = "sites"
 	EventCandidate = "candidate"
 	EventCompany   = "company"
+	EventRegistry  = "registry"
 	EventDone      = "done"
 	EventFailed    = "failed"
 )
@@ -45,7 +46,16 @@ type stageEvent struct {
 type planEvent struct {
 	MapQueries []string `json:"map_queries"`
 	WebQueries []string `json:"web_queries"`
+	OKVED      []string `json:"okved"`
 	CostUSD    float64  `json:"cost_usd"`
+}
+
+type registryEvent struct {
+	OKVED   []string `json:"okved"`
+	Found   int      `json:"found"`
+	Matched int      `json:"matched"`
+	Shown   int      `json:"shown"`
+	Failed  bool     `json:"failed"`
 }
 
 type sourceEvent struct {

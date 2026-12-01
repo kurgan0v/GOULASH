@@ -353,7 +353,7 @@ func finishedSearch(t *testing.T, e *env, c *client) (string, []string) {
 		supplier.Score(supplier.Card{Name: "Сыроварня", Phones: []string{"+78432000000"}, Website: "https://syr.ru",
 			Sources: []supplier.Source{{URL: "https://2gis.ru/kazan/firm/1", Title: "Сыроварня", Kind: supplier.Maps2GIS}}}, time.Now()),
 	}
-	if err := e.db.Finish(t.Context(), s.Search.ID, ranked, nil, storage.Costs{}); err != nil {
+	if err := e.db.Finish(t.Context(), s.Search.ID, ranked, nil, nil, storage.Costs{}); err != nil {
 		t.Fatal(err)
 	}
 	got := decode[struct {

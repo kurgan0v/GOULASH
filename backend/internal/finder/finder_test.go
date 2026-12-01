@@ -16,9 +16,11 @@ import (
 	"time"
 
 	"goulash/internal/apify"
+	"goulash/internal/dadata"
 	"goulash/internal/fetch"
 	"goulash/internal/girbo"
 	"goulash/internal/llm"
+	"goulash/internal/pbnalog"
 	"goulash/internal/storage"
 	"goulash/internal/supplier"
 	"goulash/internal/yandex"
@@ -117,6 +119,16 @@ func (r fakeRegister) FindByName(_ context.Context, name, _ string) (*supplier.C
 	return r["name:"+name], nil
 }
 
+func (r fakeRegister) City(context.Context, string) (*dadata.Place, error) {
+	return &dadata.Place{Region: "16", City: "1600000100000"}, nil
+}
+
+type fakeRegistry []pbnalog.Company
+
+func (r fakeRegistry) Search(context.Context, pbnalog.Query) ([]pbnalog.Company, error) {
+	return r, nil
+}
+
 type fakeStatements map[string]*girbo.Revenue
 
 func (s fakeStatements) RevenueOf(_ context.Context, inn string) (*girbo.Revenue, error) {
@@ -124,13 +136,14 @@ func (s fakeStatements) RevenueOf(_ context.Context, inn string) (*girbo.Revenue
 }
 
 type fakeStore struct {
-	mu     sync.Mutex
-	stages []string
-	events []recorded
-	ranked []supplier.Ranked
-	advice *supplier.Advice
-	failed string
-	costs  storage.Costs
+	mu       sync.Mutex
+	stages   []string
+	events   []recorded
+	ranked   []supplier.Ranked
+	advice   *supplier.Advice
+	registry []supplier.RegistryEntry
+	failed   string
+	costs    storage.Costs
 }
 
 type recorded struct {
@@ -166,8 +179,8 @@ func (s *fakeStore) SetProgress(_ context.Context, _, stage string, _, _ int) er
 	return nil
 }
 
-func (s *fakeStore) Finish(_ context.Context, _ string, r []supplier.Ranked, a *supplier.Advice, c storage.Costs) error {
-	s.ranked, s.advice, s.costs = r, a, c
+func (s *fakeStore) Finish(_ context.Context, _ string, r []supplier.Ranked, a *supplier.Advice, reg []supplier.RegistryEntry, c storage.Costs) error {
+	s.ranked, s.advice, s.registry, s.costs = r, a, reg, c
 	return nil
 }
 
@@ -383,5 +396,32 @@ func TestRunFindsTheINNByNameAndTheRevenue(t *testing.T) {
 	}
 	if !slices.Contains(how, foundByName) || !slices.Contains(how, foundByINN) {
 		t.Errorf("found by %v", how)
+	}
+}
+
+func TestRunUsesTheRegisterOfTheRegion(t *testing.T) {
+	maps, web, model := goodSources()
+	maps.gis = append(maps.gis, apify.Place{Name: "Сыроварня Горница", Phone: "+78434000000", URL: "https://2gis.ru/kazan/firm/4"})
+	model.answers["Сыроварня Горница"] = extraction{Fit: "exact", Kind: "manufacturer", ServesRegion: "yes"}
+	model.plan = &plan{MapQueries: []string{"сыр оптом"}, WebQueries: []string{"сыр оптом в Казани"}, OKVED: []string{"10.51", "46.33", "сыр"}}
+	f, store := newFinder(maps, web, model)
+	f.Registry = fakeRegistry{
+		{INN: "1655000001", Name: `ООО "СЫРОВАРНЯ ГОРНИЦА"`, OKVED: "10.51"},
+		{INN: "1655000002", Name: `ООО "МАЛЫЙ ОПТ"`, OKVED: "46.33"},
+		{INN: "1655000003", Name: `ООО "БОЛЬШОЙ ОПТ"`, OKVED: "46.33.1"},
+	}
+	f.Statements = fakeStatements{"1655000002": {RUB: 20_000_000, Year: 2025}, "1655000003": {RUB: 900_000_000, Year: 2025}}
+	f.Run(t.Context(), search)
+
+	if p := store.of(EventPlan); len(p) != 1 || !slices.Equal(p[0].(planEvent).OKVED, []string{"10.51", "46.33"}) {
+		t.Errorf("plan %v: a malformed code was kept", p)
+	}
+	for _, r := range store.ranked {
+		if r.Name == "Сыроварня Горница" && r.INN != "1655000001" {
+			t.Errorf("the matched supplier has INN %q", r.INN)
+		}
+	}
+	if len(store.registry) != 2 || store.registry[0].INN != "1655000003" || store.registry[1].RevenueRUB != 20_000_000 {
+		t.Errorf("registry %+v, want the two unmatched companies, the largest first", store.registry)
 	}
 }

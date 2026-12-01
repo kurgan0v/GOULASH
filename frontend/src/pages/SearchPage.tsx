@@ -13,6 +13,7 @@ import { texts } from '@/shared/texts';
 import { AdviceCard } from '@/widgets/AdviceCard';
 import { CompareTable } from '@/widgets/CompareTable';
 import { CostBadge } from '@/widgets/CostBadge';
+import { RegistryBlock } from '@/widgets/RegistryBlock';
 import { SearchFeed } from '@/widgets/SearchFeed';
 import { SearchProgress } from '@/widgets/SearchProgress';
 import { SupplierCard } from '@/widgets/SupplierCard';
@@ -217,6 +218,8 @@ export function SearchPage({ searchId }: { searchId: string }) {
               ))}
             </div>
           )}
+
+          <RegistryBlock search={search} />
 
           <Drawer
             title={texts.results.compareTitle}

@@ -33,6 +33,7 @@ type Search struct {
 	Checked    int
 	ErrorCode  string
 	Advice     *supplier.Advice
+	Registry   []supplier.RegistryEntry
 	Costs      Costs
 	CreatedAt  time.Time
 	FinishedAt *time.Time
@@ -52,18 +53,22 @@ func (c Costs) Total() float64 { return c.ModelUSD + c.MapsUSD + c.WebUSD }
 type Visitor [32]byte
 
 const searchColumns = `s.id, s.category, s.region, s.status, s.stage, s.found, s.checked,
-	coalesce(s.error_code, ''), s.advice, s.costs, s.created_at, s.finished_at`
+	coalesce(s.error_code, ''), s.advice, s.registry, s.costs, s.created_at, s.finished_at`
 
 func scanSearch(row pgx.Row) (Search, error) {
 	var (
-		s      Search
-		advice []byte
-		costs  []byte
+		s        Search
+		advice   []byte
+		registry []byte
+		costs    []byte
 	)
 	err := row.Scan(&s.ID, &s.Category, &s.Region, &s.Status, &s.Stage, &s.Found, &s.Checked,
-		&s.ErrorCode, &advice, &costs, &s.CreatedAt, &s.FinishedAt)
+		&s.ErrorCode, &advice, &registry, &costs, &s.CreatedAt, &s.FinishedAt)
 	if err != nil {
 		return Search{}, err
+	}
+	if err := json.Unmarshal(registry, &s.Registry); err != nil {
+		return Search{}, fmt.Errorf("decoding the registry of search %s: %w", s.ID, err)
 	}
 	if err := json.Unmarshal(costs, &s.Costs); err != nil {
 		return Search{}, fmt.Errorf("decoding the costs of search %s: %w", s.ID, err)
@@ -126,7 +131,7 @@ func (db *DB) SetProgress(ctx context.Context, id, stage string, found, checked 
 }
 
 // Finish stores the ranked suppliers and the advice of a search and marks it done.
-func (db *DB) Finish(ctx context.Context, id string, ranked []supplier.Ranked, advice *supplier.Advice, costs Costs) error {
+func (db *DB) Finish(ctx context.Context, id string, ranked []supplier.Ranked, advice *supplier.Advice, registry []supplier.RegistryEntry, costs Costs) error {
 	err := pgx.BeginTxFunc(ctx, db.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		batch := &pgx.Batch{}
 		for i, r := range ranked {
@@ -151,9 +156,16 @@ func (db *DB) Finish(ctx context.Context, id string, ranked []supplier.Ranked, a
 		if err != nil {
 			return err
 		}
+		if registry == nil {
+			registry = []supplier.RegistryEntry{}
+		}
+		registryJSON, err := json.Marshal(registry)
+		if err != nil {
+			return err
+		}
 		tag, err := tx.Exec(ctx, `UPDATE searches SET status = 'done', stage = 'done', advice = $2,
-			costs = $3, cost_usd = $4, finished_at = now() WHERE id = $1 AND status = 'running'`,
-			id, adviceJSON, costsJSON, costs.Total())
+			costs = $3, cost_usd = $4, registry = $5, finished_at = now() WHERE id = $1 AND status = 'running'`,
+			id, adviceJSON, costsJSON, costs.Total(), registryJSON)
 		if err == nil && tag.RowsAffected() != 1 {
 			err = fmt.Errorf("search %s is not running", id)
 		}

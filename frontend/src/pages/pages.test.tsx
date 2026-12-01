@@ -160,6 +160,38 @@ describe('search page', () => {
   });
 });
 
+describe('register block', () => {
+  it('lists the companies of the register with a link to their card', async () => {
+    mockApi((_m, path) =>
+      path === '/shortlist'
+        ? { status: 200, body: { items: [] } }
+        : {
+            status: 200,
+            body: {
+              search: search({
+                registry: [
+                  {
+                    name: 'ООО "АГАТ"',
+                    inn: '1655409942',
+                    okved: '46.33.1',
+                    revenue: { rub: 120_000_000, year: 2025 },
+                  },
+                ],
+              }),
+              suppliers: [supplier()],
+            },
+          },
+    );
+    renderApp(`/searches/${id}`);
+    expect(await screen.findByRole('heading', { name: texts.registry.title })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: texts.registry.card })).toHaveAttribute(
+      'href',
+      'https://www.rusprofile.ru/search?query=1655409942',
+    );
+    expect(screen.getByText(/за 2025/)).toBeInTheDocument();
+  });
+});
+
 describe('search feed', () => {
   const running = () =>
     mockApi((_m, path) =>
